@@ -5,6 +5,7 @@ TagManager:
   serializedVersion: 3
   tags:
   - box
+  - layer
   layers:
   - Default
   - TransparentFX

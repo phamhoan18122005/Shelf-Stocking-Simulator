@@ -20,6 +20,7 @@ public class FirstPersonController : MonoBehaviour
     private CharacterController dieuKhien;
     private float vanTocDoi;
     private float gocCamera;
+    private bool nhanDauVao = true;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -32,8 +33,15 @@ public class FirstPersonController : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        if (!nhanDauVao) return;
+        if (Mouse.current == null || Keyboard.current == null) return;
         NhinQuanh();
         DiChuyen();
+    }
+
+    public void SetInputEnabled(bool enabled)
+    {
+        nhanDauVao = enabled;
     }
     private void NhinQuanh()
     {
