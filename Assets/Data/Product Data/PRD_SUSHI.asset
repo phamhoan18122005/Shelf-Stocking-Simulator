@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
+  m_Name: PRD_SUSHI
+  m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  maSanPham: PRD_SUSHI
+  tenSanPham: Sushi
+  nhom: 5
+  giaMoiThung: 240000
+  soLuongMoiThung: 3
+  giaBanLe: 130000
+  capMoKhoa: 3
+  model: {fileID: -6038265697769473929, guid: 090b7d2c520422c4c8a23a4c8a9cf5d9, type: 3}

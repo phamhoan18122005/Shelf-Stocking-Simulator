@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
+  m_Name: PRD_STRAWBERRY
+  m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  maSanPham: PRD_STRAWBERRY
+  tenSanPham: "D\xE2u t\xE2y"
+  nhom: 4
+  giaMoiThung: 270000
+  soLuongMoiThung: 6
+  giaBanLe: 75000
+  capMoKhoa: 2
+  model: {fileID: -9097849977514019266, guid: 56aa12f548942f141ab7f28af487bf07, type: 3}

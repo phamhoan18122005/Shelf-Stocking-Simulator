@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
+  m_Name: PRD_ORANGE
+  m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  maSanPham: PRD_ORANGE
+  tenSanPham: "N\u01B0\u1EDBc cam"
+  nhom: 2
+  giaMoiThung: 80000
+  soLuongMoiThung: 8
+  giaBanLe: 18000
+  capMoKhoa: 1
+  model: {fileID: 7815797964869536676, guid: 903dc639e76889c43bd1a6dc7e93f340, type: 3}

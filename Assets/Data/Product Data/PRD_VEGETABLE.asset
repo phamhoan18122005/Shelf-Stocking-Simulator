@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
+  m_Name: PRD_VEGETABLE
+  m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  maSanPham: PRD_VEGETABLE
+  tenSanPham: Rau
+  nhom: 4
+  giaMoiThung: 60000
+  soLuongMoiThung: 3
+  giaBanLe: 35000
+  capMoKhoa: 2
+  model: {fileID: -601574140691194781, guid: 342b7bf56fab8ad438533d038398f259, type: 3}
