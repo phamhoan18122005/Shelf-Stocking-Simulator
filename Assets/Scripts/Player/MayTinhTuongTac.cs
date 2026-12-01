@@ -105,9 +105,17 @@ public class MayTinhTuongTac : MonoBehaviour
     public static bool DangNhinMayTinh(Transform cameraNguoiChoi, float khoangCach, LayerMask lop)
     {
         if (cameraNguoiChoi == null) return false;
-        return Physics.Raycast(cameraNguoiChoi.position, cameraNguoiChoi.forward,
-            out RaycastHit diemTrung, khoangCach, lop, QueryTriggerInteraction.Collide)
-            && diemTrung.collider.GetComponentInParent<MayTinhTuongTac>() != null;
+
+        // Bo qua trigger vo hinh (vi du vung dat hang) de chung khong chan tia nham vao may tinh.
+        RaycastHit[] cacDiemTrung = Physics.RaycastAll(cameraNguoiChoi.position,
+            cameraNguoiChoi.forward, khoangCach, lop, QueryTriggerInteraction.Ignore);
+        Array.Sort(cacDiemTrung, (a, b) => a.distance.CompareTo(b.distance));
+
+        // Vat the vat ly gan nhat phai la may tinh; vat the khac van chan tuong tac binh thuong.
+        foreach (RaycastHit diemTrung in cacDiemTrung)
+            return diemTrung.collider.GetComponentInParent<MayTinhTuongTac>() != null;
+
+        return false;
     }
 
     public static bool DangNhinMayTinh(Transform cameraNguoiChoi, float khoangCach)
