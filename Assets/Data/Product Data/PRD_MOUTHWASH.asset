@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
+  m_Name: PRD_MOUTHWASH
+  m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  maSanPham: PRD_MOUTHWASH
+  tenSanPham: "N\u01B0\u1EDBc s\xFAc mi\u1EC7ng"
+  nhom: 3
+  giaMoiThung: 200000
+  soLuongMoiThung: 8
+  giaBanLe: 42000
+  capMoKhoa: 2
+  model: {fileID: 4234380136311138938, guid: 73fe124a89e72ea40ba7ea5cb0c3959a, type: 3}

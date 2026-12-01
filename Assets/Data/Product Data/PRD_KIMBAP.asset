@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
+  m_Name: PRD_KIMBAP
+  m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  maSanPham: PRD_KIMBAP
+  tenSanPham: Kimpab
+  nhom: 5
+  giaMoiThung: 135000
+  soLuongMoiThung: 3
+  giaBanLe: 75000
+  capMoKhoa: 3
+  model: {fileID: -9177213048862972861, guid: 66537bc2411c81345b7b79355b20acd0, type: 3}
