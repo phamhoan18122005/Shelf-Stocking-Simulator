@@ -12,7 +12,7 @@ public class StoreFinance : MonoBehaviour
     [Header("Thong ke doanh thu")]
 
     [SerializeField]
-    private float totalRevenue = 0f;
+    private long totalRevenue;
 
     [SerializeField]
     private int totalTransactions = 0;
@@ -21,15 +21,15 @@ public class StoreFinance : MonoBehaviour
     private int totalProductsSold = 0;
 
     [SerializeField]
-    private float lastTransactionAmount = 0f;
+    private long lastTransactionAmount;
 
-    public float TotalRevenue => totalRevenue;
+    public long TotalRevenue => totalRevenue;
 
     public int TotalTransactions => totalTransactions;
 
     public int TotalProductsSold => totalProductsSold;
 
-    public float LastTransactionAmount
+    public long LastTransactionAmount
         => lastTransactionAmount;
 
     private void Awake()
@@ -52,11 +52,9 @@ public class StoreFinance : MonoBehaviour
     }
 
     // Ghi nhan giao dich ban hang
-    public bool RegisterSale(float amount, int quantity)
+    public bool RegisterSale(long amount, int quantity)
     {
-        if (float.IsNaN(amount) ||
-            float.IsInfinity(amount) ||
-            amount < 0f ||
+        if (amount <= 0 ||
             quantity <= 0)
         {
             Debug.LogWarning("Giao dich khong hop le!");

@@ -31,6 +31,17 @@ public class NPCShoppingList : MonoBehaviour
 
     public IReadOnlyList<ShoppingListItem> ShoppingList =>
         shoppingList;
+    public bool HasConfiguredList => shoppingList.Count > 0;
+
+    public void ConfigureDayOne(IReadOnlyList<ProductData> products, IReadOnlyList<int> quantities)
+    {
+        generateOnStart = false;
+        shoppingList.Clear();
+        if (products == null || quantities == null) return;
+        for (int i = 0; i < Mathf.Min(products.Count, quantities.Count); i++)
+            if (products[i] != null && quantities[i] > 0)
+                shoppingList.Add(new ShoppingListItem(products[i], quantities[i]));
+    }
 
     private void Start()
     {
@@ -137,15 +148,15 @@ public class NPCShoppingList : MonoBehaviour
         return true;
     }
 
-    public int GetTotalExpectedPrice()
+    public long GetTotalExpectedPrice()
     {
-        int total = 0;
+        long total = 0;
 
         foreach (ShoppingListItem item in shoppingList)
         {
             if (item.product != null)
             {
-                total += item.product.price *
+                total += (long)item.product.GiaBanLe *
                          item.requiredQuantity;
             }
         }
@@ -163,7 +174,7 @@ public class NPCShoppingList : MonoBehaviour
         foreach (ShoppingListItem item in shoppingList)
         {
             Debug.Log(
-                item.product.productName +
+                item.product.TenSanPham +
                 " x" + item.requiredQuantity,
                 this
             );

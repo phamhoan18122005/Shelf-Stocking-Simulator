@@ -9,16 +9,16 @@ public class ProductItem : MonoBehaviour
 
     public string ProductID =>
         productData != null
-        ? productData.productID
+        ? productData.MaSanPham
         : "";
 
     public string ProductName =>
         productData != null
-        ? productData.productName
+        ? productData.TenSanPham
         : "";
 
     public int Price =>
         productData != null
-        ? productData.price
+        ? productData.GiaBanLe
         : 0;
 }

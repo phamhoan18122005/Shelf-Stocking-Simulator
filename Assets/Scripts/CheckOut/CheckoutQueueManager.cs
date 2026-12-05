@@ -12,11 +12,11 @@ public class CheckoutQueueManager : MonoBehaviour
 
     [Header("Diem thanh toan")]
     [SerializeField]
-    private NPCDestinationPoint checkoutPoint;
+    public NPCDestinationPoint checkoutPoint;
 
     [Header("Danh sach vi tri xep hang")]
     [SerializeField]
-    private List<CheckoutQueuePoint> queuePoints =
+    public List<CheckoutQueuePoint> queuePoints =
         new List<CheckoutQueuePoint>();
 
     [Header("Danh sach NPC dang xep hang")]
@@ -38,7 +38,7 @@ public class CheckoutQueueManager : MonoBehaviour
     private CustomerAI currentCheckoutCustomer;
 
     [Header("Khu vuc cho phu")]
-    [SerializeField] private List<CheckoutWaitingPoint> waitingPoints = new();
+    public List<CheckoutWaitingPoint> waitingPoints = new();
     [SerializeField] private List<CustomerAI> waitingCustomers = new();
     [SerializeField] private int waitingCustomerCount;
 
@@ -72,6 +72,8 @@ public class CheckoutQueueManager : MonoBehaviour
 
     public NPCDestinationPoint CheckoutPoint
         => checkoutPoint;
+
+    public CustomerAI CurrentCheckoutCustomer => currentCheckoutCustomer;
 
     public bool IsReady
         => initialized;

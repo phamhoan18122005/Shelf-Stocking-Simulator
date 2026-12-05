@@ -17,7 +17,7 @@ public static class BuildSupermarketUI {
    var old=GameObject.Find(name);if(old)Object.DestroyImmediate(old);
   }
   Create(false);Create(true);AssetDatabase.SaveAssets();AssetDatabase.Refresh();
-  EditorUtility.DisplayDialog("Supermarket UI V2","Created two screens. Assign Main Camera as Event Camera, then Play.","OK");
+  EditorUtility.DisplayDialog("Giao diện siêu thị V2","Đã tạo hai giao diện. Gán Camera chính làm Event Camera rồi nhấn Play.","Đóng");
  }
  static GameObject Rect(string name,Transform parent,Vector2 min,Vector2 max){var g=new GameObject(name,typeof(RectTransform));g.transform.SetParent(parent,false);var r=(RectTransform)g.transform;r.anchorMin=min;r.anchorMax=max;r.offsetMin=Vector2.zero;r.offsetMax=Vector2.zero;return g;}
  static GameObject Panel(string name,Transform parent,Vector2 min,Vector2 max,Color c){var g=Rect(name,parent,min,max);g.AddComponent<Image>().color=c;return g;}
@@ -30,7 +30,7 @@ public static class BuildSupermarketUI {
   c.productImage=Panel("ProductImage",g.transform,new Vector2(.04f,.32f),new Vector2(.34f,.94f),new Color(.13f,.47f,.62f)).GetComponent<Image>();
   c.nameText=Label("ProductName",g.transform,"Product",18,white,TextAnchor.MiddleLeft,new Vector2(.37f,.68f),new Vector2(.98f,.96f));
   c.priceText=Label("Price",g.transform,"$0",19,new Color(.5f,1,.83f),TextAnchor.MiddleLeft,new Vector2(.37f,.45f),new Vector2(.98f,.68f));
-  c.stockText=Label("Stock",g.transform,"Stock: 0",14,new Color(.8f,.89f,.94f),TextAnchor.MiddleLeft,new Vector2(.37f,.26f),new Vector2(.98f,.45f));
+  c.stockText=Label("Stock",g.transform,"Tồn kho: 0",14,new Color(.8f,.89f,.94f),TextAnchor.MiddleLeft,new Vector2(.37f,.26f),new Vector2(.98f,.45f));
   c.minusButton=Btn("Minus",g.transform,"−",new Vector2(.05f,.04f),new Vector2(.31f,.26f),blue,24);
   c.quantityText=Label("Quantity",g.transform,"0",21,white,TextAnchor.MiddleCenter,new Vector2(.35f,.04f),new Vector2(.64f,.26f));
   c.plusButton=Btn("Plus",g.transform,"+",new Vector2(.68f,.04f),new Vector2(.95f,.26f),green,24);
@@ -46,8 +46,8 @@ public static class BuildSupermarketUI {
   go.transform.position=new Vector3(checkout?5f:0f,1.5f,0f);
   var ui=go.GetComponent<StoreUI>();ui.isCheckout=checkout;
   Panel("Background",go.transform,Vector2.zero,Vector2.one,navy);
-  Label("Title",go.transform,checkout?"CHECKOUT / POS TERMINAL":"SUPERMARKET / MANAGEMENT",30,white,TextAnchor.MiddleLeft,new Vector2(.035f,.88f),new Vector2(.76f,.99f));
-  ui.balanceText=Label("Balance",go.transform,"BALANCE $2500",22,cyan,TextAnchor.MiddleRight,new Vector2(.73f,.88f),new Vector2(.97f,.99f));
+  Label("Title",go.transform,checkout?"QUẦY THANH TOÁN":"SIÊU THỊ / QUẢN LÝ",30,white,TextAnchor.MiddleLeft,new Vector2(.035f,.88f),new Vector2(.76f,.99f));
+  ui.balanceText=Label("Balance",go.transform,"SỐ DƯ: 2.500 đ",22,cyan,TextAnchor.MiddleRight,new Vector2(.73f,.88f),new Vector2(.97f,.99f));
   var page=Panel(checkout?"CheckoutPage":"MarketPage",go.transform,new Vector2(0,.09f),new Vector2(1,.855f),navy);
   if(!checkout)ui.marketPanel=page;
   var area=Panel("ProductsArea",page.transform,new Vector2(.035f,.02f),new Vector2(.65f,.85f),blue);
@@ -60,24 +60,24 @@ public static class BuildSupermarketUI {
   ui.productList=content.transform;ui.productCardTemplate=Card(content.transform);
   var side=Panel("CartPanel",page.transform,new Vector2(.67f,.02f),new Vector2(.97f,.85f),blue);
   if(checkout){
-   ui.checkoutText=Label("Receipt",side.transform,"Select items to scan",21,white,TextAnchor.UpperLeft,new Vector2(.05f,.35f),new Vector2(.96f,.97f));
-   ui.cashField=Field("CashReceived",side.transform,"Cash received",new Vector2(.05f,.22f),new Vector2(.95f,.32f));
-   Btn("PayCash",side.transform,"PAY CASH",new Vector2(.05f,.11f),new Vector2(.48f,.2f),green).onClick.AddListener(ui.CheckoutCash);
-   Btn("PayCard",side.transform,"PAY CARD",new Vector2(.52f,.11f),new Vector2(.95f,.2f),cyan).onClick.AddListener(ui.CheckoutCard);
+   ui.checkoutText=Label("Receipt",side.transform,"Chọn hàng để thanh toán",21,white,TextAnchor.UpperLeft,new Vector2(.05f,.35f),new Vector2(.96f,.97f));
+   ui.cashField=Field("CashReceived",side.transform,"Tiền khách đưa",new Vector2(.05f,.22f),new Vector2(.95f,.32f));
+   Btn("PayCash",side.transform,"THANH TOÁN TIỀN MẶT",new Vector2(.05f,.11f),new Vector2(.48f,.2f),green).onClick.AddListener(ui.CheckoutCash);
+   Btn("PayCard",side.transform,"THANH TOÁN THẺ",new Vector2(.52f,.11f),new Vector2(.95f,.2f),cyan).onClick.AddListener(ui.CheckoutCard);
   }else{
-   ui.cartText=Label("CartDetails",side.transform,"CART (0)",21,white,TextAnchor.UpperLeft,new Vector2(.05f,.18f),new Vector2(.95f,.97f));
-   Btn("Order",side.transform,"PLACE ORDER",new Vector2(.05f,.04f),new Vector2(.95f,.14f),green).onClick.AddListener(ui.Order);
+   ui.cartText=Label("CartDetails",side.transform,"GIỎ HÀNG (0)",21,white,TextAnchor.UpperLeft,new Vector2(.05f,.18f),new Vector2(.95f,.97f));
+   Btn("Order",side.transform,"XÁC NHẬN ĐẶT HÀNG",new Vector2(.05f,.04f),new Vector2(.95f,.14f),green).onClick.AddListener(ui.Order);
   }
-  ui.searchField=Field("Search",page.transform,"Search products...",new Vector2(.035f,.87f),new Vector2(.65f,.97f));
-  ui.statusText=Label("Status",go.transform,"Ready",18,white,TextAnchor.MiddleLeft,new Vector2(.035f,.01f),new Vector2(.95f,.085f));
+  ui.searchField=Field("Search",page.transform,"Tìm sản phẩm...",new Vector2(.035f,.87f),new Vector2(.65f,.97f));
+  ui.statusText=Label("Status",go.transform,"Sẵn sàng",18,white,TextAnchor.MiddleLeft,new Vector2(.035f,.01f),new Vector2(.95f,.085f));
   if(!checkout){
    ui.taxPanel=Panel("TaxPage",go.transform,new Vector2(0,.09f),new Vector2(1,.855f),navy);
-   Label("TaxTitle",ui.taxPanel.transform,"BUSINESS TAX",40,white,TextAnchor.MiddleCenter,new Vector2(.2f,.65f),new Vector2(.8f,.85f));
-   ui.taxText=Label("TaxAmount",ui.taxPanel.transform,"TAX DUE $150",36,cyan,TextAnchor.MiddleCenter,new Vector2(.2f,.4f),new Vector2(.8f,.63f));
-   Btn("PayTax",ui.taxPanel.transform,"PAY TAX",new Vector2(.35f,.22f),new Vector2(.65f,.36f),green).onClick.AddListener(ui.PayTax);
+   Label("TaxTitle",ui.taxPanel.transform,"THUẾ KINH DOANH",40,white,TextAnchor.MiddleCenter,new Vector2(.2f,.65f),new Vector2(.8f,.85f));
+   ui.taxText=Label("TaxAmount",ui.taxPanel.transform,"THUẾ CẦN NỘP: 150 đ",36,cyan,TextAnchor.MiddleCenter,new Vector2(.2f,.4f),new Vector2(.8f,.63f));
+   Btn("PayTax",ui.taxPanel.transform,"NỘP THUẾ",new Vector2(.35f,.22f),new Vector2(.65f,.36f),green).onClick.AddListener(ui.PayTax);
    ui.taxPanel.SetActive(false);
-   Btn("MarketTab",go.transform,"MARKET",new Vector2(.035f,.85f),new Vector2(.18f,.89f),blue).onClick.AddListener(ui.ShowMarket);
-   Btn("TaxTab",go.transform,"TAX",new Vector2(.19f,.85f),new Vector2(.31f,.89f),blue).onClick.AddListener(ui.ShowTax);
+   Btn("MarketTab",go.transform,"ĐẶT HÀNG",new Vector2(.035f,.85f),new Vector2(.18f,.89f),blue).onClick.AddListener(ui.ShowMarket);
+   Btn("TaxTab",go.transform,"THUẾ",new Vector2(.19f,.85f),new Vector2(.31f,.89f),blue).onClick.AddListener(ui.ShowTax);
   }
   PrefabUtility.SaveAsPrefabAsset(go,Root+"/"+name+".prefab");Undo.RegisterCreatedObjectUndo(go,"Create "+name);
  }

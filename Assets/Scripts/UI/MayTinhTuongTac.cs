@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using SupermarketWorldUI;
 
 /// <summary>
 /// May tinh tuong tac. Gan component nay vao may tinh va gan
@@ -18,12 +19,14 @@ public class MayTinhTuongTac : MonoBehaviour
         public int giaMoiThung = 64000;
         public int giaBanLe;
         public int soLuongMoiThung = 8;
+        public GameObject model;
     }
 
     [Header("Tương tác")]
     [SerializeField] private Transform cameraNhin;
     [SerializeField] private float khoangCachTuongTac = 2.5f;
     [SerializeField] private LayerMask lopMayTinh = ~0;
+    [SerializeField] private GameObject giaoDienDatHangPrefab;
 
     [Header("Cửa hàng")]
     [SerializeField] private List<SanPham> danhMuc = new List<SanPham>
@@ -44,11 +47,16 @@ public class MayTinhTuongTac : MonoBehaviour
     private Text chuSoDu;
     private Text chuTomTatGio;
     private bool dangMoGiaoDien;
+    private StoreUI giaoDienMoi;
+
+    public static MayTinhTuongTac Instance { get; private set; }
+    public IReadOnlyList<SanPham> DanhMuc => danhMuc;
 
     public static bool NguoiChoiDangMoMayTinh => dangMo != null && dangMo.dangMoGiaoDien;
 
     private void Awake()
     {
+        Instance = this;
         ChuanHoaDanhMuc();
         QuanLyNgayMot.DamBaoTonTai();
         soDu = QuanLyNgayMot.Instance.SoDu;
@@ -58,10 +66,37 @@ public class MayTinhTuongTac : MonoBehaviour
             dieuKhienNguoiChoi = cameraNhin.GetComponentInParent<FirstPersonController>();
     }
 
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+        if (dangMo == this) dangMo = null;
+    }
+
     private void ChuanHoaDanhMuc()
     {
-        string[] maMacDinh = { "SUA", "NUOC_CAM", "SNACK", "THIT_BO", "SUSHI", "KIMBAP", "RAU" };
-        int[] giaBanMacDinh = { 13000, 18000, 20000, 55000, 35000, 25000, 12000 };
+        ProductDatabase database = Resources.Load<ProductDatabase>("ShelfStocking/ProductDatabase");
+        if (database != null)
+        {
+            int level = QuanLyNgayMot.Instance != null ? QuanLyNgayMot.Instance.CapCuaHang : 1;
+            danhMuc.Clear();
+            foreach (ProductData product in database.TatCa)
+            {
+                if (product == null || product.CapMoKhoa > level) continue;
+                danhMuc.Add(new SanPham
+                {
+                    maSanPham = product.MaSanPham,
+                    ten = product.TenSanPham,
+                    giaMoiThung = product.GiaMoiThung,
+                    giaBanLe = product.GiaBanLe,
+                    soLuongMoiThung = product.SoLuongMoiThung,
+                    model = product.Model
+                });
+            }
+            return;
+        }
+
+        string[] maMacDinh = { "SUA", "NUOC_CAM", "SNACK" };
+        int[] giaBanMacDinh = { 13000, 18000, 20000 };
         for (int i = 0; i < danhMuc.Count && i < maMacDinh.Length; i++)
         {
             if (string.IsNullOrWhiteSpace(danhMuc[i].maSanPham))
@@ -93,9 +128,10 @@ public class MayTinhTuongTac : MonoBehaviour
             || !DangNhinMayTinh(cameraNhin, khoangCachTuongTac, lopMayTinh))
             return;
 
+        GUI.skin.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         GUIStyle phongCach = new GUIStyle(GUI.skin.label);
         phongCach.alignment = TextAnchor.MiddleCenter;
-        phongCach.fontSize = 22;
+        phongCach.fontSize = 24;
         phongCach.normal.textColor = Color.white;
         GUI.Label(new Rect(Screen.width * .35f, Screen.height * .82f, Screen.width * .3f, 48),
             "[F]  Sử dụng máy tính", phongCach);
@@ -125,8 +161,23 @@ public class MayTinhTuongTac : MonoBehaviour
 
     private void MoGiaoDien()
     {
+        int oldCatalogSize = danhMuc.Count;
+        ChuanHoaDanhMuc();
+        if (giaoDien != null && oldCatalogSize != danhMuc.Count)
+        {
+            Destroy(giaoDien);
+            giaoDien = null;
+            giaoDienMoi = null;
+            gioHang.Clear();
+        }
         if (giaoDien == null)
             TaoGiaoDien();
+
+        if (giaoDienMoi != null && StoreState.Instance != null)
+        {
+            StoreState.Instance.KetNoiGameCu(this);
+            giaoDienMoi.Refresh();
+        }
 
         soDu = QuanLyNgayMot.Instance.SoDu;
         dangMoGiaoDien = true;
@@ -150,6 +201,50 @@ public class MayTinhTuongTac : MonoBehaviour
 
     private void TaoGiaoDien()
     {
+        if (giaoDienDatHangPrefab != null)
+        {
+            StoreState trangThai = StoreState.Instance;
+            if (trangThai == null)
+                trangThai = new GameObject("Store State").AddComponent<StoreState>();
+            trangThai.KetNoiGameCu(this);
+
+            giaoDien = Instantiate(giaoDienDatHangPrefab);
+            giaoDien.name = "Store Computer UI";
+            Canvas canvasMoi = giaoDien.GetComponent<Canvas>();
+            if (canvasMoi != null)
+            {
+                canvasMoi.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvasMoi.worldCamera = null;
+                canvasMoi.sortingOrder = 100;
+            }
+            giaoDien.transform.SetParent(null, false);
+            giaoDien.transform.localPosition = Vector3.zero;
+            giaoDien.transform.localRotation = Quaternion.identity;
+            giaoDien.transform.localScale = Vector3.one;
+
+            CanvasScaler scaler = giaoDien.GetComponent<CanvasScaler>();
+            if (scaler != null)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920, 1080);
+                scaler.matchWidthOrHeight = .5f;
+            }
+
+            giaoDienMoi = giaoDien.GetComponent<StoreUI>();
+            if (giaoDienMoi != null)
+            {
+                if (giaoDienMoi.balanceText != null)
+                {
+                    RectTransform soDuRect = giaoDienMoi.balanceText.rectTransform;
+                    soDuRect.anchorMax = new Vector2(.89f, soDuRect.anchorMax.y);
+                }
+                AddButton(giaoDien.transform, "×", new Vector2(.92f, .89f), new Vector2(.98f, .98f),
+                    new Color32(71, 87, 101, 255), DongGiaoDien);
+            }
+            giaoDien.SetActive(false);
+            return;
+        }
+
         GameObject doiTuongCanvas = new GameObject("Store Computer UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas khungCanvas = doiTuongCanvas.GetComponent<Canvas>();
         khungCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -225,7 +320,8 @@ public class MayTinhTuongTac : MonoBehaviour
                 giaVonMoiMon = sanPham.giaMoiThung / Mathf.Max(1, sanPham.soLuongMoiThung),
                 giaBanLe = sanPham.giaBanLe,
                 soThung = soThung,
-                soLuongMoiThung = sanPham.soLuongMoiThung
+                soLuongMoiThung = sanPham.soLuongMoiThung,
+                model = sanPham.model
             });
         }
 

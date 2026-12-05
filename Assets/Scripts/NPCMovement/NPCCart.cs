@@ -7,14 +7,13 @@ public class NPCCartItem
 {
     public ProductData product;
     public int quantity;
+    public int unitPrice;
 
-    public float TotalPrice
+    public long TotalPrice
     {
         get
         {
-            return product != null
-                ? product.price * quantity
-                : 0f;
+            return product != null && quantity > 0 ? (long)unitPrice * quantity : 0L;
         }
     }
 }
@@ -31,7 +30,7 @@ public class NPCCart : MonoBehaviour
     private int totalQuantity;
 
     [SerializeField]
-    private float totalPrice;
+    private long totalPrice;
 
     public IReadOnlyList<NPCCartItem> CartItems
     {
@@ -43,7 +42,7 @@ public class NPCCart : MonoBehaviour
         get { return totalQuantity; }
     }
 
-    public float TotalPrice
+    public long TotalPrice
     {
         get { return totalPrice; }
     }
@@ -73,6 +72,7 @@ public class NPCCart : MonoBehaviour
 
             newItem.product = product;
             newItem.quantity = quantity;
+            newItem.unitPrice = product.GiaBanLe;
 
             cartItems.Add(newItem);
         }
@@ -81,7 +81,7 @@ public class NPCCart : MonoBehaviour
 
         Debug.Log(
             "Da them vao gio hang: " +
-            product.productName + " x" + quantity,
+            product.TenSanPham + " x" + quantity,
             this
         );
     }
@@ -100,7 +100,7 @@ public class NPCCart : MonoBehaviour
     private void UpdateCartInfo()
     {
         totalQuantity = 0;
-        totalPrice = 0f;
+        totalPrice = 0L;
 
         foreach (NPCCartItem item in cartItems)
         {
@@ -126,7 +126,7 @@ public class NPCCart : MonoBehaviour
                 continue;
 
             Debug.Log(
-                item.product.productName +
+                item.product.TenSanPham +
                 " x" + item.quantity +
                 " | Thanh tien: " +
                 item.TotalPrice.ToString("N0") + " VND",

@@ -21,12 +21,12 @@ public class HeThongDatHang : MonoBehaviour
 
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
-    public int TongTien
+    public long TongTien
     {
         get
         {
-            int tong = 0;
-            foreach (var kv in gio) tong += kv.Key.GiaMoiThung * kv.Value;
+            long tong = 0;
+            foreach (var kv in gio) tong += (long)kv.Key.GiaMoiThung * kv.Value;
             return tong;
         }
     }
@@ -77,7 +77,7 @@ public class HeThongDatHang : MonoBehaviour
         var db = GameManager.Instance.DanhMuc;
         var eco = EconomyManager.Instance;
         var sua = db.Lay("PRD_MILK");
-        int dau = eco.SoDu;
+        long dau = eco.SoDu;
 
         XoaGio();
         Them(sua, 2);
@@ -88,7 +88,7 @@ public class HeThongDatHang : MonoBehaviour
         Debug.Assert(ok && eco.SoDu == dau - 128000 && gio.Count == 0, "Đặt hàng sai: " + tb);
 
         Them(sua, 99);
-        int truoc = eco.SoDu;
+        long truoc = eco.SoDu;
         bool quaTien = XacNhan(out tb);
         Debug.Assert(!quaTien && eco.SoDu == truoc, "Thiếu tiền phải bị từ chối");
         XoaGio();

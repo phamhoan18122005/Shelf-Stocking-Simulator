@@ -20,12 +20,16 @@ public class ItemPickUp : MonoBehaviour
     private HieuUngChon vienDangChon;
     private float thoiGianDatLienTiep;
     private const float KhoangCachDatLienTiep = 0.16f;
+    private Texture2D promptBackground;
+    private GUIStyle promptBoxStyle;
+    private GUIStyle promptTextStyle;
 
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        
+        if (quanLyNhiemVu == null)
+            quanLyNhiemVu = FindFirstObjectByType<QuanLyNhiemVu>();
     }
 
     // Update is called once per frame
@@ -74,18 +78,69 @@ public class ItemPickUp : MonoBehaviour
 
     private void OnGUI()
     {
-        if (vatDangCam == null || MayTinhTuongTac.NguoiChoiDangMoMayTinh) return;
+        if (MayTinhTuongTac.NguoiChoiDangMoMayTinh || QuanLyNgayMot.DangDinhChi) return;
+        TaoKieuGoiYNhanhNeuCan();
+
+        if (vatDangCam == null)
+        {
+            VeGoiYNhatThung();
+            return;
+        }
+
         ThungHang thungHang = vatDangCam.GetComponent<ThungHang>();
         if (thungHang == null) return;
 
         string goiY = thungHang.NapMo
-            ? "Nhin vao ke va nhan [F] de xep hang | [E] tha thung"
-            : "Nhan [F] de mo nap thung | [E] tha thung";
-        GUIStyle kieu = new GUIStyle(GUI.skin.label);
-        kieu.alignment = TextAnchor.MiddleCenter;
-        kieu.fontSize = 20;
-        kieu.normal.textColor = Color.white;
-        GUI.Label(new Rect(Screen.width * .2f, Screen.height * .84f, Screen.width * .6f, 40f), goiY, kieu);
+            ? "F  Xếp hàng lên kệ       •       E  Thả thùng"
+            : "F  Mở nắp thùng       •       E  Thả thùng";
+        VeBangGoiY(goiY, 58f);
+    }
+
+    private void VeGoiYNhatThung()
+    {
+        if (camNhin == null || !Physics.Raycast(camNhin.position, camNhin.forward,
+                out RaycastHit hit, khoangCachNhat, lopTuongTac, QueryTriggerInteraction.Ignore))
+            return;
+
+        ThungHang box = hit.collider.GetComponentInParent<ThungHang>();
+        if (box == null || box.SoLuongConLai <= 0) return;
+        VeBangGoiY("E  Nhặt thùng hàng  •  " + box.name, 58f);
+    }
+
+    private void VeBangGoiY(string message, float height)
+    {
+        float width = Mathf.Min(720f, Screen.width - 40f);
+        Rect rect = new Rect((Screen.width - width) * .5f, Screen.height * .82f, width, height);
+        GUI.Box(rect, GUIContent.none, promptBoxStyle);
+        GUI.Label(new Rect(rect.x + 14f, rect.y + 5f, rect.width - 28f, rect.height - 10f), message, promptTextStyle);
+    }
+
+    private void TaoKieuGoiYNhanhNeuCan()
+    {
+        if (promptBoxStyle != null) return;
+        promptBackground = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        promptBackground.SetPixel(0, 0, new Color32(12, 24, 36, 235));
+        promptBackground.Apply();
+        GUIStyleState boxState = new GUIStyleState { background = promptBackground };
+        promptBoxStyle = new GUIStyle(GUI.skin.box)
+        {
+            normal = boxState,
+            border = new RectOffset(12, 12, 12, 12),
+            padding = new RectOffset(10, 10, 6, 6)
+        };
+        promptTextStyle = new GUIStyle(GUI.skin.label)
+        {
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+            fontSize = 21,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleCenter,
+            normal = { textColor = new Color32(242, 248, 252, 255) }
+        };
+    }
+
+    private void OnDestroy()
+    {
+        if (promptBackground != null) Destroy(promptBackground);
     }
 
     private void NhatVat()

@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
-public enum LoaiGiaoDich { BanHang, NhapHang, TienThue, MuaKe }
+public enum LoaiGiaoDich { BanHang, NhapHang, TienThue, MuaKe, ThuongNhiemVu }
 
 [Serializable]
 public struct GiaoDich
 {
     public int ngay;
     public LoaiGiaoDich loai;
-    public int soTien; // dương = tiền vào, âm = tiền ra
+    public long soTien; // dương = tiền vào, âm = tiền ra
 }
 
 [DefaultExecutionOrder(-90)]
@@ -18,16 +18,34 @@ public class EconomyManager : MonoBehaviour
 {
     public static EconomyManager Instance { get; private set; }
 
-    [SerializeField] private int tienKhoiDau = 1000000;
+    [SerializeField] private long tienKhoiDau = 1000000;
 
     private readonly List<GiaoDich> lichSu = new List<GiaoDich>();
+    private long totalLifetimeRevenue;
+    private int storeLevel = 1;
+    private bool hasDebtWarning;
+    private bool daBaoHetVon;
+    private float thoiDiemKiemTraHetVon;
+    public bool EndlessMode { get; private set; }
 
-    public int SoDu { get; private set; }
+    public long SoDu { get; private set; }
     public int Ngay { get; set; } = 1; // T22 sẽ cập nhật
+    public long TotalLifetimeRevenue => totalLifetimeRevenue;
+    public int StoreLevel => storeLevel;
+    public bool HasDebtWarning => hasDebtWarning;
     public IReadOnlyList<GiaoDich> LichSu => lichSu;
 
-    public event Action<int> OnSoDuDoi;
+    public event Action<long> OnSoDuDoi;
     public event Action<GiaoDich> OnGiaoDich;
+
+    public void DatSoDuKhoiTao(long value)
+    {
+        if (lichSu.Count > 0) return;
+        SoDu = value;
+        OnSoDuDoi?.Invoke(SoDu);
+    }
+
+    public void BatCheDoVoTan() => EndlessMode = true;
 
     private void Awake()
     {
@@ -37,15 +55,45 @@ public class EconomyManager : MonoBehaviour
     }
 
     private void Start() => OnSoDuDoi?.Invoke(SoDu);
+
+    private void Update()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.TrangThai != TrangThaiGame.DayRunning)
+        {
+            daBaoHetVon = false;
+            return;
+        }
+
+        if (Time.time < thoiDiemKiemTraHetVon) return;
+        thoiDiemKiemTraHetVon = Time.time + 0.5f;
+
+        long giaThungReNhat = storeLevel == 1 ? 64000L : 60000L;
+        if (SoDu >= 0 && SoDu < giaThungReNhat && TongKetNgay.TongSoMonTonKho() == 0)
+        {
+            if (!daBaoHetVon)
+            {
+                daBaoHetVon = true;
+                Debug.LogError("Cua hang het von va khong con hang ton kho.", this);
+            }
+            GameManager.Instance.DatTrangThai(TrangThaiGame.GameOver);
+        }
+        else
+        {
+            daBaoHetVon = false;
+        }
+    }
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
-    public void Thu(int soTien, LoaiGiaoDich loai)
+    public void Thu(long soTien, LoaiGiaoDich loai)
     {
-        if (soTien > 0) Ghi(soTien, loai);
+        if (soTien <= 0) return;
+        Ghi(soTien, loai);
+        if (loai == LoaiGiaoDich.BanHang)
+            totalLifetimeRevenue += soTien;
     }
 
     /// <summary>Chi tiền mua hàng, mua kệ. Không đủ tiền thì trả về false.</summary>
-    public bool Chi(int soTien, LoaiGiaoDich loai)
+    public bool Chi(long soTien, LoaiGiaoDich loai)
     {
         if (soTien <= 0 || soTien > SoDu) return false;
         Ghi(-soTien, loai);
@@ -53,20 +101,49 @@ public class EconomyManager : MonoBehaviour
     }
 
     /// <summary>Tiền thuê được phép làm số dư âm.</summary>
-    public void TruTienThue(int soTien)
+    public void TruTienThue(long soTien)
     {
         if (soTien > 0) Ghi(-soTien, LoaiGiaoDich.TienThue);
     }
 
-    public int TongTheoNgay(int ngay, LoaiGiaoDich loai)
+    public long TongTheoNgay(int ngay, LoaiGiaoDich loai)
     {
-        int tong = 0;
+        long tong = 0;
         foreach (var g in lichSu)
             if (g.ngay == ngay && g.loai == loai) tong += g.soTien;
         return tong;
     }
 
-    private void Ghi(int soTien, LoaiGiaoDich loai)
+    public void XetKetQuaNgay()
+    {
+        storeLevel = totalLifetimeRevenue >= 3500000 ? 3 :
+                     totalLifetimeRevenue >= 800000 ? 2 : 1;
+
+        if (HeThongDatHang.Instance != null)
+            HeThongDatHang.Instance.CapCuaHang = storeLevel;
+
+        if (SoDu < 0)
+        {
+            if (hasDebtWarning)
+            {
+                if (GameManager.Instance != null)
+                    GameManager.Instance.DatTrangThai(TrangThaiGame.GameOver);
+            }
+            else
+            {
+                hasDebtWarning = true;
+                Debug.LogWarning("So du am: cua hang dang trong ngay an han no.", this);
+            }
+        }
+        else
+        {
+            hasDebtWarning = false;
+            if (!EndlessMode && storeLevel >= 3 && SoDu >= 7000000 && GameManager.Instance != null)
+                GameManager.Instance.DatTrangThai(TrangThaiGame.Victory);
+        }
+    }
+
+    private void Ghi(long soTien, LoaiGiaoDich loai)
     {
         SoDu += soTien;
         var g = new GiaoDich { ngay = Ngay, loai = loai, soTien = soTien };
@@ -75,13 +152,13 @@ public class EconomyManager : MonoBehaviour
         OnSoDuDoi?.Invoke(SoDu);
     }
 
-    public static string Tien(int v) => v.ToString("#,0", CultureInfo.GetCultureInfo("vi-VN")) + " đ";
+    public static string Tien(long v) => v.ToString("#,0", CultureInfo.GetCultureInfo("vi-VN")) + " đ";
 
     [ContextMenu("Tự kiểm tra")]
     private void TuKiemTra()
     {
         if (!Application.isPlaying) { Debug.LogWarning("Bấm Play trước."); return; }
-        int dau = SoDu;
+        long dau = SoDu;
         Thu(50000, LoaiGiaoDich.BanHang);
         Debug.Assert(SoDu == dau + 50000, "Thu sai");
         bool quaTien = Chi(SoDu + 1, LoaiGiaoDich.NhapHang);

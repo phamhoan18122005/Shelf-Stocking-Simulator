@@ -35,6 +35,17 @@ public class CustomerSpawner : MonoBehaviour
     [Min(1)]
     public int maxActiveCustomers = 5;
 
+    [System.Serializable]
+    public class DayOneCustomerOrder
+    {
+        public List<ProductData> products = new();
+        public List<int> quantities = new();
+    }
+
+    [Header("Kich ban Ngay 1 (tuy chon)")]
+    public List<DayOneCustomerOrder> dayOneOrders = new();
+    public int maxTotalCustomers;
+
     [Min(0.1f)]
     public float spawnClearRadius = 1.2f;
 
@@ -62,6 +73,29 @@ public class CustomerSpawner : MonoBehaviour
 
     private Coroutine spawnCoroutine;
     private NavMeshAgent prefabAgent;
+    private float nextSpawnTime;
+    private string lastSpawnStatus = "Cua hang chua mo.";
+
+    public int TotalSpawnedCustomers => totalSpawnedCustomers;
+    public int ActiveCustomerCount => activeCustomers.Count;
+    public float SecondsUntilNextSpawn => isSpawning ? Mathf.Max(0f, nextSpawnTime - Time.time) : 0f;
+    public bool IsSpawning => isSpawning;
+    public string LastSpawnStatus => lastSpawnStatus;
+    public void ReportStatus(string message) { lastSpawnStatus = message; }
+
+    public bool ResetDailyRun()
+    {
+        if (activeCustomers.Exists(customer => customer != null)) return false;
+        StopSpawning();
+        activeCustomers.Clear();
+        dayOneOrders.Clear();
+        totalSpawnedCustomers = 0;
+        totalFinishedCustomers = 0;
+        totalFailedCustomers = 0;
+        currentActiveCustomers = 0;
+        lastSpawnStatus = "San sang cho ngay moi.";
+        return true;
+    }
 
     private void Start()
     {
@@ -83,9 +117,13 @@ public class CustomerSpawner : MonoBehaviour
             return;
 
         if (!ValidateConfiguration())
+        {
+            lastSpawnStatus = "Cau hinh NPC chua san sang; xem Console.";
             return;
+        }
 
         isSpawning = true;
+        lastSpawnStatus = "Khach dau tien dang tren duong vao.";
 
         spawnCoroutine = StartCoroutine(
             SpawnRoutine()
@@ -107,17 +145,29 @@ public class CustomerSpawner : MonoBehaviour
         }
 
         isSpawning = false;
+        nextSpawnTime = 0f;
     }
 
     private IEnumerator SpawnRoutine()
     {
-        yield return new WaitForSeconds(
-            initialDelay
-        );
+        nextSpawnTime = Time.time + initialDelay;
+        yield return new WaitForSeconds(initialDelay);
 
         while (isSpawning)
         {
+            if (maxTotalCustomers > 0 && totalSpawnedCustomers >= maxTotalCustomers)
+            {
+                lastSpawnStatus = "Da sinh du khach; dang cho ho mua sam va roi cua hang.";
+                StopSpawning();
+                yield break;
+            }
             TrySpawnCustomer();
+            if (maxTotalCustomers > 0 && totalSpawnedCustomers >= maxTotalCustomers)
+            {
+                lastSpawnStatus = "Da sinh du khach; dang cho ho mua sam va roi cua hang.";
+                StopSpawning();
+                yield break;
+            }
 
             float interval = Random.Range(
                 minSpawnInterval,
@@ -127,9 +177,8 @@ public class CustomerSpawner : MonoBehaviour
                 )
             );
 
-            yield return new WaitForSeconds(
-                interval
-            );
+            nextSpawnTime = Time.time + interval;
+            yield return new WaitForSeconds(interval);
         }
     }
 
@@ -142,13 +191,17 @@ public class CustomerSpawner : MonoBehaviour
         CleanupCustomers();
 
         if (activeCustomers.Count >= maxActiveCustomers)
+        {
+            lastSpawnStatus = "Dang cho khach hien tai roi quay thanh toan.";
             return false;
+        }
 
         // Khong sinh them khi cua vao dang dong
         if (!IsAreaClear(
             entrancePoint.transform.position,
             entranceClearRadius))
         {
+            lastSpawnStatus = "Cua vao dang bi chan; se thu lai sau.";
             return false;
         }
 
@@ -156,6 +209,7 @@ public class CustomerSpawner : MonoBehaviour
             out CustomerSpawnPoint selectedPoint,
             out Vector3 spawnPosition))
         {
+            lastSpawnStatus = "Khong tim thay diem spawn/NavMesh hop le; xem Console.";
             return false;
         }
 
@@ -173,6 +227,20 @@ public class CustomerSpawner : MonoBehaviour
 
         CustomerAI customer =
             customerObject.GetComponent<CustomerAI>();
+
+        if (maxTotalCustomers > 0 && totalSpawnedCustomers >= maxTotalCustomers)
+        {
+            Destroy(customerObject);
+            lastSpawnStatus = "NPC khong dung tren NavMesh; xem Console.";
+            return false;
+        }
+
+        NPCShoppingList shoppingList = customerObject.GetComponent<NPCShoppingList>();
+        if (shoppingList != null && totalSpawnedCustomers < dayOneOrders.Count)
+        {
+            DayOneCustomerOrder order = dayOneOrders[totalSpawnedCustomers];
+            shoppingList.ConfigureDayOne(order.products, order.quantities);
+        }
 
         NavMeshAgent agent =
             customerObject.GetComponent<NavMeshAgent>();
@@ -208,6 +276,7 @@ public class CustomerSpawner : MonoBehaviour
             Random.Range(30, 71);
 
         activeCustomers.Add(customer);
+        lastSpawnStatus = customerObject.name + " da vao cua hang.";
 
         currentActiveCustomers =
             activeCustomers.Count;
@@ -366,6 +435,7 @@ public class CustomerSpawner : MonoBehaviour
             else if (customer.IsFailed)
             {
                 totalFailedCustomers++;
+                lastSpawnStatus = "NPC gap loi: " + customer.LastError;
 
                 Debug.LogWarning(
                     customer.name +

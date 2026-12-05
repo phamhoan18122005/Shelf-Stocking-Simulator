@@ -16,9 +16,15 @@ public class ProductDatabase : ScriptableObject
         int vonCap1 = 0, loi = 0;
         foreach (var p in sanPham)
         {
-            if (p == null || p.Model == null || string.IsNullOrEmpty(p.MaSanPham) || !ma.Add(p.MaSanPham)) { loi++; continue; }
+            if (p == null || p.Model == null || string.IsNullOrEmpty(p.MaSanPham) || !ma.Add(p.MaSanPham))
+            {
+                loi++;
+                continue;
+            }
+
             if (p.CapMoKhoa == 1) vonCap1 += p.GiaMoiThung;
         }
+
         Debug.Log($"{sanPham.Count} mặt hàng, {loi} mục lỗi, vốn Cấp 1 = {vonCap1}");
     }
 }

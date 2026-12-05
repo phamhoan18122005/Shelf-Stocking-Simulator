@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 
 
 [RequireComponent(typeof(CharacterController))]
+[DefaultExecutionOrder(-200)]
 public class FirstPersonController : MonoBehaviour
 {
     [Header("Di Chuyển")]
@@ -21,6 +22,13 @@ public class FirstPersonController : MonoBehaviour
     private float vanTocDoi;
     private float gocCamera;
     private bool nhanDauVao = true;
+    private bool dangDiQuaCua;
+
+    private void Awake()
+    {
+        ThemVaChamMoiTruong("Nha");
+        ThemVaChamMoiTruong("space");
+    }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -28,6 +36,44 @@ public class FirstPersonController : MonoBehaviour
         dieuKhien = GetComponent<CharacterController>();
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    private static void ThemVaChamMoiTruong(string tenGoc)
+    {
+        GameObject goc = GameObject.Find(tenGoc);
+        if (goc == null) return;
+
+        Rigidbody rigidbodyGoc = goc.GetComponent<Rigidbody>();
+        if (rigidbodyGoc != null) rigidbodyGoc.isKinematic = true;
+
+        foreach (MeshFilter meshFilter in goc.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (meshFilter.sharedMesh == null) continue;
+            Renderer renderer = meshFilter.GetComponent<Renderer>();
+            if (renderer == null || !renderer.enabled) continue;
+
+            Rigidbody rigidbodyCha = meshFilter.GetComponentInParent<Rigidbody>();
+            if (rigidbodyCha != null && rigidbodyCha != rigidbodyGoc && !rigidbodyCha.isKinematic) continue;
+
+            // Existing BoxColliders on imported models can be only approximate or
+            // undersized. Keep them for gameplay and add the rendered mesh shape too.
+            bool daCoVaChamMeshDung = false;
+            foreach (MeshCollider hienCo in meshFilter.GetComponents<MeshCollider>())
+            {
+                if (hienCo != null && hienCo.enabled && !hienCo.isTrigger &&
+                    hienCo.sharedMesh == meshFilter.sharedMesh)
+                {
+                    daCoVaChamMeshDung = true;
+                    break;
+                }
+            }
+            if (daCoVaChamMeshDung) continue;
+
+            MeshCollider meshCollider = meshFilter.gameObject.AddComponent<MeshCollider>();
+            meshCollider.sharedMesh = meshFilter.sharedMesh;
+            meshCollider.isTrigger = false;
+        }
+        Physics.SyncTransforms();
     }
 
     // Update is called once per frame
@@ -42,6 +88,14 @@ public class FirstPersonController : MonoBehaviour
     public void SetInputEnabled(bool enabled)
     {
         nhanDauVao = enabled;
+    }
+
+    public void SetDoorPassThrough(bool enabled)
+    {
+        dangDiQuaCua = enabled;
+        if (dieuKhien == null) dieuKhien = GetComponent<CharacterController>();
+        if (dieuKhien != null && dieuKhien.enabled == enabled)
+            dieuKhien.enabled = !enabled;
     }
     private void NhinQuanh()
     {
@@ -67,7 +121,18 @@ public class FirstPersonController : MonoBehaviour
         }
         vanTocDoi += trongLuc * Time.deltaTime;
         huongDi.y = vanTocDoi;
-        dieuKhien.Move(huongDi * Time.deltaTime);
+        if (dangDiQuaCua)
+        {
+            // The imported facade has a collider that spans the doorway. Move the
+            // player only inside the door corridor, then restore CharacterController.
+            vanTocDoi = 0f;
+            huongDi.y = 0f;
+            transform.position += huongDi * Time.deltaTime;
+        }
+        else
+        {
+            dieuKhien.Move(huongDi * Time.deltaTime);
+        }
 
         if (banPhim.escapeKey.wasPressedThisFrame)
         {

@@ -83,6 +83,7 @@ public class CustomerAI : MonoBehaviour
     private float queueRetryTimer;
 
     private Vector3 checkoutStandPosition;
+    private float giaTriChiuGia = 1f;
 
     private NavMeshAgent agent;
     private NPCShoppingList shoppingList;
@@ -120,6 +121,10 @@ public class CustomerAI : MonoBehaviour
         }
     }
 
+    public string LastError { get; private set; }
+    public bool IsWaitingForPlayerCheckout => currentState == CustomerState.CheckingOut && !checkoutCompleted;
+    public NPCCart ShoppingCart => npcCart;
+
     public void Initialize(
         NPCDestinationPoint entrance,
         NPCDestinationPoint checkout,
@@ -132,6 +137,8 @@ public class CustomerAI : MonoBehaviour
 
     private void Start()
     {
+        float loaiKhach = Random.value;
+        giaTriChiuGia = loaiKhach < 0.3f ? 0.9f : loaiKhach < 0.8f ? 1f : 1.1f;
         agent = GetComponent<NavMeshAgent>();
 
         if (!agent.isOnNavMesh)
@@ -196,7 +203,8 @@ public class CustomerAI : MonoBehaviour
         assignedQueuePoint = null;
         checkoutCompleted = false;
 
-        shoppingList.GenerateShoppingList();
+        if (!shoppingList.HasConfiguredList)
+            shoppingList.GenerateShoppingList();
 
         GenerateShoppingRoute();
 
@@ -218,8 +226,11 @@ public class CustomerAI : MonoBehaviour
                 break;
 
             case CustomerState.Shopping:
-            case CustomerState.CheckingOut:
                 UpdateWaiting();
+                break;
+
+            case CustomerState.CheckingOut:
+                // Wait for the player to open the checkout UI and confirm payment.
                 break;
 
             case CustomerState.WaitingForQueue:
@@ -276,7 +287,7 @@ public class CustomerAI : MonoBehaviour
             {
                 Debug.LogWarning(
                     "Khong du hang: " +
-                    item.product.productName,
+                    item.product.TenSanPham,
                     this
                 );
 
@@ -335,15 +346,30 @@ public class CustomerAI : MonoBehaviour
         int quantity =
             plannedQuantities[currentIndex];
 
-        if (shelf == null ||
-            !shelf.TakeProduct(product, quantity))
+        if (shelf == null)
         {
             Debug.LogWarning(
-                "Bo qua do khong du hang: " +
-                product.productName,
+                "Bo qua do khong tim thay ke: " +
+                product.TenSanPham,
                 this
             );
 
+            return;
+        }
+
+        int gia = product.GiaBanLe;
+        float giaMuaNgay = 1.2f * giaTriChiuGia * product.GiaDeXuat;
+        float giaTuChoi = 1.5f * giaTriChiuGia * product.GiaDeXuat;
+        bool muaDuoc = gia <= giaMuaNgay || (gia <= giaTuChoi && Random.value < 0.5f);
+        if (!muaDuoc)
+        {
+            Debug.Log(name + " bo qua " + product.TenSanPham + " vi gia " + gia + " cao hon muc chap nhan.", this);
+            return;
+        }
+
+        if (!shelf.TakeProduct(product, quantity))
+        {
+            Debug.LogWarning("Bo qua do khong du hang: " + product.TenSanPham, this);
             return;
         }
 
@@ -356,7 +382,7 @@ public class CustomerAI : MonoBehaviour
 
         Debug.Log(
             name + " da lay: " +
-            product.productName +
+            product.TenSanPham +
             " x" + quantity,
             this
         );
@@ -367,18 +393,18 @@ public class CustomerAI : MonoBehaviour
     // In ket qua mua sam
     private void PrintPurchaseSummary()
     {
-        int total = 0;
+        long total = 0;
 
         foreach (var item in shoppingList.ShoppingList)
         {
             if (item.product == null)
                 continue;
 
-            total += item.product.price *
+            total += (long)item.product.GiaBanLe *
                      item.collectedQuantity;
 
             Debug.Log(
-                item.product.productName + ": " +
+                item.product.TenSanPham + ": " +
                 item.collectedQuantity + "/" +
                 item.requiredQuantity,
                 this
@@ -988,42 +1014,18 @@ public class CustomerAI : MonoBehaviour
             return;
         }
 
-        if (currentState ==
-            CustomerState.CheckingOut)
-        {
-            if (!ValidateQueueManager())
-                return;
+    }
 
-            if (!queueManager.CanCheckout(this))
-            {
-                StopWithError(
-                    "NPC khong con quyen thanh toan!"
-                );
+    public bool CompletePlayerCheckout()
+    {
+        if (!IsWaitingForPlayerCheckout || !ValidateQueueManager() ||
+            !queueManager.CanCheckout(this) || !CheckoutCart())
+            return false;
 
-                return;
-            }
-
-            if (!checkoutCompleted)
-            {
-                if (!CheckoutCart())
-                {
-                    StopWithError(
-                        "Thanh toan that bai!"
-                    );
-
-                    return;
-                }
-
-                checkoutCompleted = true;
-            }
-
-            Debug.Log(
-                name + " da thanh toan xong!",
-                this
-            );
-
-            StartLeavingCheckout();
-        }
+        checkoutCompleted = true;
+        Debug.Log(name + " da duoc nguoi choi thanh toan.", this);
+        StartLeavingCheckout();
+        return true;
     }
 
     // Thanh toan gio hang
@@ -1192,6 +1194,7 @@ public class CustomerAI : MonoBehaviour
 
     private void StopWithError(string message)
     {
+        LastError = message;
         Debug.LogError(message, this);
 
         StopAgent();

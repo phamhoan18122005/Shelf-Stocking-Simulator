@@ -22,10 +22,10 @@ namespace SupermarketWorldUI.EditorTools
             var bg = panel.GetComponent<Image>() ?? Undo.AddComponent<Image>(panel.gameObject);
             bg.color = Hex("#195A83");
             bg.sprite = null; bg.type = Image.Type.Simple;
-            TextLine(panel, "PaymentTitle", "PAYMENT SUMMARY", 20, 20, 350, 32, 21, TextAnchor.MiddleLeft);
-            TextLine(panel, "SelectedBillText", "Selected bill: None", 20, 75, 350, 30, 17, TextAnchor.MiddleLeft);
-            TextLine(panel, "AmountDueText", "AMOUNT DUE: $0", 20, 120, 350, 30, 18, TextAnchor.MiddleLeft);
-            TextLine(panel, "BalanceAfterText", "BALANCE AFTER: $2500", 20, 165, 350, 30, 18, TextAnchor.MiddleLeft);
+            TextLine(panel, "PaymentTitle", "TÓM TẮT THANH TOÁN", 20, 20, 350, 32, 21, TextAnchor.MiddleLeft);
+            TextLine(panel, "SelectedBillText", "Khoản cần nộp: Chưa chọn", 20, 75, 350, 30, 17, TextAnchor.MiddleLeft);
+            TextLine(panel, "AmountDueText", "SỐ TIỀN CẦN NỘP: 0 đ", 20, 120, 350, 30, 18, TextAnchor.MiddleLeft);
+            TextLine(panel, "BalanceAfterText", "SỐ DƯ SAU KHI NỘP: 0 đ", 20, 165, 350, 30, 18, TextAnchor.MiddleLeft);
             var inputGO = new GameObject("PaymentInput", typeof(RectTransform), typeof(Image), typeof(InputField));
             Undo.RegisterCreatedObjectUndo(inputGO, "Create Payment Input");
             inputGO.transform.SetParent(panel, false);
@@ -35,7 +35,7 @@ namespace SupermarketWorldUI.EditorTools
             input.contentType = InputField.ContentType.IntegerNumber;
             var inputText = TextLine(inputGO.transform, "Text", "", 12, 4, 326, 36, 18, TextAnchor.MiddleLeft);
             inputText.color = Color.black;
-            var placeholder = TextLine(inputGO.transform, "Placeholder", "Enter amount...", 12, 4, 326, 36, 17, TextAnchor.MiddleLeft);
+            var placeholder = TextLine(inputGO.transform, "Placeholder", "Nhập số tiền...", 12, 4, 326, 36, 17, TextAnchor.MiddleLeft);
             placeholder.color = new Color(.45f,.49f,.53f,1);
             input.textComponent = inputText; input.placeholder = placeholder;
             var buttonGO = new GameObject("PayButton", typeof(RectTransform), typeof(Image), typeof(Button));
@@ -43,9 +43,9 @@ namespace SupermarketWorldUI.EditorTools
             buttonGO.transform.SetParent(panel, false);
             SetRect(buttonGO.GetComponent<RectTransform>(), 20, 296, 350, 46);
             buttonGO.GetComponent<Image>().color = Hex("#159B59");
-            TextLine(buttonGO.transform, "Text", "PAY NOW", 0, 0, 350, 46, 19, TextAnchor.MiddleCenter);
+            TextLine(buttonGO.transform, "Text", "NỘP NGAY", 0, 0, 350, 46, 19, TextAnchor.MiddleCenter);
             var button = buttonGO.GetComponent<Button>(); button.interactable = false;
-            TextLine(panel, "PaymentStatusText", "Select a bill to continue", 20, 364, 350, 42, 15, TextAnchor.MiddleLeft);
+            TextLine(panel, "PaymentStatusText", "Chọn khoản cần nộp để tiếp tục", 20, 364, 350, 42, 15, TextAnchor.MiddleLeft);
             var controller = panel.GetComponent<TaxPaymentUI>() ?? Undo.AddComponent<TaxPaymentUI>(panel.gameObject);
             controller.selectedBillText = panel.Find("SelectedBillText").GetComponent<Text>();
             controller.amountDueText = panel.Find("AmountDueText").GetComponent<Text>();

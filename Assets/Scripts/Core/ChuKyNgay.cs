@@ -9,9 +9,12 @@ public class ChuKyNgay : MonoBehaviour
     private const int PhutDongCua = 20 * 60;
 
     [SerializeField] private float giayMoiNgay = 480f;
+    [SerializeField] private Light matTroi;
 
     private float phut = PhutMoCua;
     private int khachTrongTiem;
+    private float cuongDoMatTroiBanDau = 1f;
+    private float huongMatTroiBanDau;
 
     public int Ngay { get; private set; } = 1;
     public int PhutHienTai => (int)phut;
@@ -27,11 +30,16 @@ public class ChuKyNgay : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(this); return; }
         Instance = this;
+        TimMatTroi();
     }
 
     private void OnDestroy() { if (Instance == this) Instance = null; }
 
-    private void Update() => TroiThoiGian(Time.deltaTime);
+    private void Update()
+    {
+        TroiThoiGian(Time.deltaTime);
+        CapNhatMatTroi();
+    }
 
     [ContextMenu("Mở cửa")]
     public void MoCua()
@@ -66,7 +74,8 @@ public class ChuKyNgay : MonoBehaviour
         if (khachTrongTiem == 0) // chờ khách cuối về hết
         {
             OnHetNgay?.Invoke(Ngay);
-            gm.DatTrangThai(TrangThaiGame.DaySummary);
+            if (gm.TrangThai == TrangThaiGame.DayRunning)
+                gm.DatTrangThai(TrangThaiGame.DaySummary);
         }
     }
 
@@ -77,10 +86,43 @@ public class ChuKyNgay : MonoBehaviour
         Ngay++;
         phut = PhutMoCua;
         khachTrongTiem = 0;
+        CapNhatMatTroi();
         if (EconomyManager.Instance != null) EconomyManager.Instance.Ngay = Ngay;
         gm.DatTrangThai(TrangThaiGame.DayPrep);
         OnNgayMoi?.Invoke(Ngay);
         OnGioDoi?.Invoke(PhutHienTai);
+    }
+
+    private void TimMatTroi()
+    {
+        if (matTroi == null) matTroi = RenderSettings.sun;
+        if (matTroi == null)
+        {
+            foreach (Light ungVien in FindObjectsByType<Light>())
+            {
+                if (ungVien.type != LightType.Directional) continue;
+                matTroi = ungVien;
+                break;
+            }
+        }
+
+        if (matTroi != null)
+        {
+            cuongDoMatTroiBanDau = matTroi.intensity;
+            huongMatTroiBanDau = matTroi.transform.eulerAngles.y;
+        }
+    }
+
+    private void CapNhatMatTroi()
+    {
+        if (matTroi == null) return;
+
+        float phanNgay = Mathf.InverseLerp(PhutMoCua, PhutDongCua, phut);
+        float doCaoMatTroi = Mathf.Sin(phanNgay * Mathf.PI);
+        matTroi.transform.rotation = Quaternion.Euler(Mathf.Lerp(0f, 180f, phanNgay), huongMatTroiBanDau, 0f);
+        matTroi.intensity = cuongDoMatTroiBanDau * Mathf.Lerp(.35f, 1f, doCaoMatTroi);
+        matTroi.color = Color.Lerp(new Color(1f, .68f, .42f), Color.white,
+            Mathf.SmoothStep(0f, .65f, doCaoMatTroi));
     }
 
     [ContextMenu("Tự kiểm tra")]

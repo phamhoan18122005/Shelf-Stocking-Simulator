@@ -55,6 +55,7 @@ public class ODatHang : MonoBehaviour
     public void CaiDatGiaBan(int gia)
     {
         giaBanLe = Mathf.Max(giaVonMoiMon, gia);
+        DayOneNpcBootstrap.Instance?.SyncProductPrice(maSanPham, giaBanLe);
     }
 
     public bool BanMotMon(out int giaBan)

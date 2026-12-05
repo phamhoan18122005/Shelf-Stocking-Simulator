@@ -3,15 +3,16 @@ using UnityEngine;
 
 public struct BaoCaoNgay
 {
-    public int ngay, doanhThu, tienNhap, tienThue, muaKe, khachPhucVu, khachBoVe, giaTriTonKho;
-    public int DongTienRong => doanhThu - tienNhap - tienThue - muaKe;
+    public int ngay, khachPhucVu, khachBoVe;
+    public long doanhThu, tienNhap, tienThue, muaKe, giaTriTonKho;
+    public long DongTienRong => doanhThu - tienNhap - tienThue - muaKe;
 }
 
 public class TongKetNgay : MonoBehaviour
 {
     public static TongKetNgay Instance { get; private set; }
 
-    [SerializeField] private int[] tienThueTheoCap = { 140000, 430000, 630000 };
+    [SerializeField] private long[] tienThueTheoCap = { 140000, 430000, 630000 };
 
     private ChuKyNgay chuKy;
     private int khachPhucVu, khachBoVe;
@@ -40,7 +41,7 @@ public class TongKetNgay : MonoBehaviour
     public void GhiKhachPhucVu() => khachPhucVu++;
     public void GhiKhachBoVe() => khachBoVe++;
 
-    public int TienThue(int ngay)
+    public long TienThue(int ngay)
     {
         if (ngay <= 1) return 0; // ưu đãi ngày đầu
         int cap = HeThongDatHang.Instance != null ? HeThongDatHang.Instance.CapCuaHang : 1;
@@ -50,7 +51,7 @@ public class TongKetNgay : MonoBehaviour
     private void LapBaoCao(int ngay)
     {
         var eco = EconomyManager.Instance;
-        int thue = TienThue(ngay);
+        long thue = TienThue(ngay);
         eco.TruTienThue(thue);
 
         BaoCaoCuoi = new BaoCaoNgay
@@ -64,17 +65,67 @@ public class TongKetNgay : MonoBehaviour
             khachBoVe = khachBoVe,
             giaTriTonKho = GiaTriTonKho()
         };
+        eco.XetKetQuaNgay();
         khachPhucVu = 0;
         khachBoVe = 0;
         OnCoBaoCao?.Invoke(BaoCaoCuoi);
     }
 
     // Chỉ gọi lúc chốt ngày, không gọi trong Update
-    private static int GiaTriTonKho()
+    public static long GiaTriTonKho()
     {
-        int tong = 0;
-        foreach (var o in FindObjectsByType<ODatHang>()) tong += o.SoLuongHienTai * o.GiaVonMoiMon;
-        foreach (var t in FindObjectsByType<ThungHang>()) tong += t.SoLuongConLai * t.GiaVonMoiMon;
+        long tong = 0;
+        ShelfInventory[] shelves = FindObjectsByType<ShelfInventory>();
+        if (shelves.Length > 0)
+        {
+            foreach (ShelfInventory shelf in shelves)
+            foreach (ShelfStockItem item in shelf.products)
+                if (item != null && item.product != null && item.quantity > 0)
+                    tong += (long)item.quantity * item.product.GiaVon;
+        }
+        else
+        {
+            foreach (var o in FindObjectsByType<ODatHang>())
+                tong += (long)o.SoLuongHienTai * o.GiaVonMoiMon;
+        }
+
+        foreach (var t in FindObjectsByType<ThungHang>()) tong += (long)t.SoLuongConLai * t.GiaVonMoiMon;
+        foreach (SanPhamHangHoa item in FindObjectsByType<SanPhamHangHoa>())
+            if (item.GetComponentInParent<ThungHang>() == null && item.GetComponentInParent<ODatHang>() == null)
+                tong += item.GiaVon;
+        foreach (NPCCart cart in FindObjectsByType<NPCCart>())
+            foreach (NPCCartItem item in cart.CartItems)
+                if (item.product != null && item.quantity > 0)
+                    tong += (long)item.quantity * item.product.GiaVon;
+        return tong;
+    }
+
+    public static long TongSoMonTonKho()
+    {
+        long tong = 0;
+        ShelfInventory[] shelves = FindObjectsByType<ShelfInventory>();
+        if (shelves.Length > 0)
+        {
+            foreach (ShelfInventory shelf in shelves)
+            foreach (ShelfStockItem item in shelf.products)
+                if (item != null && item.product != null)
+                    tong += Mathf.Max(0, item.quantity);
+        }
+        else
+        {
+            foreach (ODatHang slot in FindObjectsByType<ODatHang>())
+                tong += slot.SoLuongHienTai;
+        }
+
+        foreach (ThungHang box in FindObjectsByType<ThungHang>())
+            tong += box.SoLuongConLai;
+        foreach (SanPhamHangHoa item in FindObjectsByType<SanPhamHangHoa>())
+            if (item.GetComponentInParent<ThungHang>() == null && item.GetComponentInParent<ODatHang>() == null)
+                tong++;
+        foreach (NPCCart cart in FindObjectsByType<NPCCart>())
+            foreach (NPCCartItem item in cart.CartItems)
+                if (item.product != null)
+                    tong += Mathf.Max(0, item.quantity);
         return tong;
     }
 

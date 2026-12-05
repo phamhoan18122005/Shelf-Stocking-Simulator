@@ -39,15 +39,17 @@ namespace SupermarketWorldUI
             int amount = ReadAmount();
             bool selected = !string.IsNullOrEmpty(selectedBill) && amountDue > 0;
             bool valid = selected && amount > 0 && amount <= amountDue && amount <= balance;
-            if (selectedBillText != null) selectedBillText.text = "Selected bill: " + (selected ? selectedBill : "None");
-            if (amountDueText != null) amountDueText.text = "AMOUNT DUE: $" + (selected ? amountDue : 0);
-            if (balanceAfterText != null) balanceAfterText.text = "BALANCE AFTER: $" + (balance - (valid ? amount : 0));
+            if (selectedBillText != null) selectedBillText.text = "Khoản cần nộp: " + (selected ? TenKhoan(selectedBill) : "Chưa chọn");
+            if (amountDueText != null) amountDueText.text = "SỐ TIỀN CẦN NỘP: " + (selected ? amountDue : 0) + " đ";
+            if (balanceAfterText != null) balanceAfterText.text = "SỐ DƯ SAU KHI NỘP: " + (balance - (valid ? amount : 0)) + " đ";
             if (payButton != null) payButton.interactable = valid;
-            if (statusText != null) statusText.text = !selected ? "Select a bill to continue" :
-                amount > balance ? "Insufficient funds" :
-                amount > amountDue ? "Amount exceeds outstanding balance" :
-                amount <= 0 ? "Enter a payment amount" : "Ready to pay";
+            if (statusText != null) statusText.text = !selected ? "Chọn khoản cần nộp để tiếp tục" :
+                amount > balance ? "Số dư không đủ" :
+                amount > amountDue ? "Số tiền vượt quá khoản còn nợ" :
+                amount <= 0 ? "Nhập số tiền cần nộp" : "Sẵn sàng thanh toán";
         }
+
+        private static string TenKhoan(string bill) { return bill == "Store Tax" ? "Thuế cửa hàng" : bill; }
 
         int ReadAmount()
         {
@@ -66,7 +68,7 @@ namespace SupermarketWorldUI
             // Future bills should be handled by a shared bill/debt service.
             if (selectedBill != "Store Tax")
             {
-                if (statusText != null) statusText.text = "Bill type not connected yet";
+                if (statusText != null) statusText.text = "Khoản này chưa được kết nối với hệ thống";
                 return;
             }
             if (amount > state.taxDue) { Refresh(); return; }
@@ -76,7 +78,7 @@ namespace SupermarketWorldUI
             if (amountDue == 0) selectedBill = null;
             if (paymentInput != null) paymentInput.text = "";
             Refresh();
-            if (statusText != null) statusText.text = "Payment successful: $" + amount;
+            if (statusText != null) statusText.text = "Nộp thành công: " + amount + " đ";
         }
 
         // Optional temporary test: call from a UI Button or another script.

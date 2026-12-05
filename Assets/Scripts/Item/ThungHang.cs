@@ -3,12 +3,14 @@ using UnityEngine;
 
 public class ThungHang : MonoBehaviour
 {
+    private static ProductDatabase productDatabase;
     [SerializeField] private string maSanPham;
     [SerializeField] private string tenSanPham;
     [SerializeField] private int giaVonMoiMon;
     [SerializeField] private int giaBanLe;
     [SerializeField] private int soLuongConLai;
     [SerializeField] private bool napMo;
+    private GameObject productModel;
 
     private readonly List<GameObject> hinhAnhHangTrongThung = new List<GameObject>();
     private Transform napTrai;
@@ -22,11 +24,17 @@ public class ThungHang : MonoBehaviour
 
     public void CaiDat(string ma, string ten, int giaVon, int giaBan, int soLuong)
     {
+        CaiDat(ma, ten, giaVon, giaBan, soLuong, null);
+    }
+
+    public void CaiDat(string ma, string ten, int giaVon, int giaBan, int soLuong, GameObject model)
+    {
         maSanPham = ma;
         tenSanPham = ten;
         giaVonMoiMon = giaVon;
         giaBanLe = giaBan;
         soLuongConLai = Mathf.Max(0, soLuong);
+        productModel = model;
         gameObject.name = "Thung " + tenSanPham;
         if (!daTaoHinh) TaoHinhThung();
         TaoHinhHangTrongThung();
@@ -116,9 +124,15 @@ public class ThungHang : MonoBehaviour
     private GameObject TaoSanPhamTuModel(Vector3 viTriLocal, float kichThuocToiDa)
     {
         string tenModel = TenModelTheoMa(maSanPham);
-        GameObject prefab = string.IsNullOrEmpty(tenModel)
-            ? null
-            : Resources.Load<GameObject>("HangHoa/" + tenModel);
+        if (productModel == null)
+        {
+            if (productDatabase == null)
+                productDatabase = Resources.Load<ProductDatabase>("ShelfStocking/ProductDatabase");
+            productModel = productDatabase != null ? productDatabase.Lay(maSanPham)?.Model : null;
+        }
+        GameObject prefab = productModel != null
+            ? productModel
+            : string.IsNullOrEmpty(tenModel) ? null : Resources.Load<GameObject>("HangHoa/" + tenModel);
         GameObject mon = prefab != null
             ? Instantiate(prefab, transform, false)
             : GameObject.CreatePrimitive(PrimitiveType.Cube);

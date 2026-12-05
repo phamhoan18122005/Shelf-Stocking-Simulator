@@ -25,14 +25,14 @@ public static class BuildCheckoutUI
         SetRect(cart, new Vector2(390, -10), new Vector2(390, 440));
         Tint(products, Panel); Tint(cart, Panel);
         Transform bg = screen.transform.Find("Background"); if (bg) Tint(bg, Navy);
-        Label(products, "CheckoutHeader", "ORDER SUMMARY", new Vector2(18, -15), new Vector2(400, 40), 25, Color.white);
-        Label(cart, "PaymentHeader", "PAYMENT DETAILS", new Vector2(18, -15), new Vector2(350, 40), 25, Color.white);
+        Label(products, "CheckoutHeader", "TÓM TẮT ĐƠN HÀNG", new Vector2(18, -15), new Vector2(400, 40), 25, Color.white);
+        Label(cart, "PaymentHeader", "CHI TIẾT THANH TOÁN", new Vector2(18, -15), new Vector2(350, 40), 25, Color.white);
         // Existing receipt remains bound to StoreUI; move it rather than replace it.
         Transform receipt = cart.Find("Receipt");
         if (receipt) { SetTopLeft(receipt, new Vector2(18, -70), new Vector2(354, 145)); Text t = receipt.GetComponent<Text>(); if (t) { t.fontSize = 18; t.color = Color.white; t.alignment = TextAnchor.UpperLeft; } }
         Transform cash = cart.Find("CashReceived");
         if (cash) SetTopLeft(cash, new Vector2(18, -255), new Vector2(354, 42));
-        Label(cart, "CashLabel", "CASH RECEIVED", new Vector2(18, -226), new Vector2(350, 26), 16, Muted);
+        Label(cart, "CashLabel", "TIỀN KHÁCH ĐƯA", new Vector2(18, -226), new Vector2(350, 26), 16, Muted);
         Transform payCash = cart.Find("PayCash"), payCard = cart.Find("PayCard");
         if (payCash) { SetTopLeft(payCash, new Vector2(18, -315), new Vector2(171, 50)); Tint(payCash, Hex("#169B68")); }
         if (payCard) { SetTopLeft(payCard, new Vector2(201, -315), new Vector2(171, 50)); Tint(payCard, Hex("#246B9A")); }

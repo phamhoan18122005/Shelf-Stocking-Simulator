@@ -23,6 +23,33 @@ public class ShelfInventory : MonoBehaviour
     public List<ShelfStockItem> products =
         new List<ShelfStockItem>();
 
+    // Optional link to the physical Day 1 shelf slot. NPC purchases are
+    // deducted from both systems so the player sees the stock disappear.
+    [HideInInspector] public ODatHang physicalSlot;
+    private readonly List<ODatHang> physicalSlots = new();
+
+    public void SetPhysicalSlot(ODatHang slot, ProductData product)
+    {
+        physicalSlot = slot;
+        physicalSlots.Clear();
+        AddPhysicalSlot(slot, product);
+    }
+
+    public void BeginPhysicalSync()
+    {
+        physicalSlots.Clear();
+        products.Clear();
+        physicalSlot = null;
+    }
+
+    public void AddPhysicalSlot(ODatHang slot, ProductData product)
+    {
+        if (slot == null || product == null || slot.SoLuongHienTai <= 0) return;
+        physicalSlots.Add(slot);
+        if (physicalSlot == null) physicalSlot = slot;
+        AddStock(product, slot.SoLuongHienTai);
+    }
+
     // Kiểm tra kệ có chứa loại sản phẩm này không
     public bool ContainsProduct(ProductData product)
     {
@@ -68,6 +95,21 @@ public class ShelfInventory : MonoBehaviour
     {
         if (!HasStock(product, quantity))
             return false;
+
+        if (physicalSlots.Count > 0)
+        {
+            int remainingFromShelves = quantity;
+            foreach (ODatHang slot in physicalSlots)
+            {
+                while (remainingFromShelves > 0 && slot != null && slot.SoLuongHienTai > 0)
+                {
+                    if (!slot.BanMotMon(out _)) return false;
+                    remainingFromShelves--;
+                }
+                if (remainingFromShelves == 0) break;
+            }
+            if (remainingFromShelves > 0) return false;
+        }
 
         int remaining = quantity;
 
