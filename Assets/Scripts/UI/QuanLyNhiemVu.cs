@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 public class QuanLyNhiemVu : MonoBehaviour
 {
-    private enum LoaiMucTieu { DatHang, XepHang, DinhGia, PhucVuKhach, DoanhThu }
+    private enum LoaiMucTieu { DatHang, XepHang, DinhGia, PhucVuKhach, DoanhThu, GioiHanBoVe }
 
     private sealed class MucTieu
     {
@@ -16,8 +16,10 @@ public class QuanLyNhiemVu : MonoBehaviour
         public long chiTieuTien;
         public long tienDoTien;
         public long tienThuong;
-        public bool hoanThanh => loai == LoaiMucTieu.DoanhThu
-            ? tienDoTien >= chiTieuTien
+        public bool daChot;
+        // GioiHanBoVe: tienDo = số khách bỏ về, chỉ đạt khi chốt ngày mà không vượt chỉ tiêu (GDD 5.4)
+        public bool hoanThanh => loai == LoaiMucTieu.DoanhThu ? tienDoTien >= chiTieuTien
+            : loai == LoaiMucTieu.GioiHanBoVe ? daChot && tienDo <= chiTieu
             : tienDo >= chiTieu;
     }
 
@@ -54,11 +56,13 @@ public class QuanLyNhiemVu : MonoBehaviour
         }
 
         Instance = this;
+        CustomerAI.OnKhachBoVe += GhiKhachBoVe;
         BatDauNgay(1, 1);
     }
 
     private void OnDestroy()
     {
+        CustomerAI.OnKhachBoVe -= GhiKhachBoVe;
         if (Instance == this) Instance = null;
         if (panelTexture != null) Destroy(panelTexture);
         if (cardTexture != null) Destroy(cardTexture);
@@ -91,19 +95,53 @@ public class QuanLyNhiemVu : MonoBehaviour
             return;
         }
 
-        int soMonCanXep = 3 + capCuaHang;
-        int soKhachCanPhucVu = Mathf.Min(2 + capCuaHang, Mathf.Max(1, TinhSoMonTrenKe()));
-        long giaTriHangTrenKe = TinhGiaTriBanLeTrenKe();
-        long mucDoanhThu = System.Math.Max(30000L, giaTriHangTrenKe / 5L);
+        // GDD 5.4: từ ngày 2, mỗi nhóm (hàng hóa / khách hàng / kinh doanh) rút ngẫu nhiên một mục tiêu theo cấp và tình trạng cửa hàng
         long thuong = thuongMoiMucTieuNgayHaiCapMot * capCuaHang;
+        int soMonTrenKe = TinhSoMonTrenKe();
+        long giaTriHangTrenKe = TinhGiaTriBanLeTrenKe();
 
-        ThemMucTieu(LoaiMucTieu.XepHang, "Quản lý hàng hóa",
-            $"Bổ sung {soMonCanXep} sản phẩm lên kệ trong ngày.", soMonCanXep, thuong);
-        ThemMucTieu(LoaiMucTieu.PhucVuKhach, "Phục vụ khách hàng",
-            $"Hoàn tất thanh toán cho {soKhachCanPhucVu} khách.", soKhachCanPhucVu, thuong);
+        switch (Random.Range(0, 3))
+        {
+            case 0:
+                int soMonCanXep = 4 + 4 * capCuaHang;
+                ThemMucTieu(LoaiMucTieu.XepHang, "Quản lý hàng hóa",
+                    $"Bổ sung {soMonCanXep} sản phẩm lên kệ trong ngày.", soMonCanXep, thuong);
+                break;
+            case 1:
+                ThemMucTieu(LoaiMucTieu.DatHang, "Quản lý hàng hóa",
+                    "Đặt hàng 2 lần trong ngày (dùng doanh thu buổi sáng để nhập tiếp).", 2, thuong);
+                break;
+            default:
+                int soLanChinhGia = 1 + capCuaHang;
+                ThemMucTieu(LoaiMucTieu.DinhGia, "Quản lý hàng hóa",
+                    $"Điều chỉnh giá bán {soLanChinhGia} lần cho hợp với khách.", soLanChinhGia, thuong);
+                break;
+        }
+
+        if (Random.value < .5f)
+        {
+            int soKhachCanPhucVu = Mathf.Clamp(3 + 2 * capCuaHang, 1, Mathf.Max(1, soMonTrenKe));
+            ThemMucTieu(LoaiMucTieu.PhucVuKhach, "Phục vụ khách hàng",
+                $"Hoàn tất thanh toán cho {soKhachCanPhucVu} khách.", soKhachCanPhucVu, thuong);
+        }
+        else
+        {
+            int choPhep = capCuaHang;
+            ThemMucTieu(LoaiMucTieu.GioiHanBoVe, "Phục vụ khách hàng",
+                $"Không để quá {choPhep} khách bỏ về (giá đắt / chờ lâu). Chấm khi chốt ngày.", choPhep, thuong);
+        }
+
+        long mucDoanhThu = System.Math.Max(capCuaHang == 1 ? 150000L : capCuaHang == 2 ? 500000L : 900000L,
+            giaTriHangTrenKe / 3L / 10000L * 10000L);
         ThemMucTieu(LoaiMucTieu.DoanhThu, "Hiệu quả kinh doanh",
-            $"Đạt doanh thu bán hàng {Tien(mucDoanhThu)} trong ngày.", 0, thuong,
-            mucDoanhThu);
+            $"Đạt doanh thu bán hàng {Tien(mucDoanhThu)} trong ngày.", 0, thuong, mucDoanhThu);
+    }
+
+    private void GhiKhachBoVe()
+    {
+        if (GameManager.Instance != null && GameManager.Instance.TrangThai != TrangThaiGame.DayRunning) return;
+        foreach (MucTieu item in mucTieu)
+            if (item.loai == LoaiMucTieu.GioiHanBoVe) item.tienDo++;
     }
 
     private void ThemMucTieu(LoaiMucTieu loai, string ten, string huongDan,
@@ -148,6 +186,8 @@ public class QuanLyNhiemVu : MonoBehaviour
         if (daTraThuong) return 0;
         daTraThuong = true;
         foreach (MucTieu item in mucTieu)
+            item.daChot = true;
+        foreach (MucTieu item in mucTieu)
             if (item.hoanThanh)
                 tongThuongNgay += item.tienThuong;
         return tongThuongNgay;
@@ -177,11 +217,15 @@ public class QuanLyNhiemVu : MonoBehaviour
 
     private void OnGUI()
     {
+        if (MayTinhTuongTac.NguoiChoiDangMoMayTinh) return; // không đè lên màn hình máy tính đặt hàng
+        if (MenuGame.DangMo || QuanLyNgayMot.DangDinhChi ||
+            QuanLyNgayMot.Instance != null && QuanLyNgayMot.Instance.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.TongKet) return;
+        KieuGiaoDien.BatDauVe();
         GUI.skin.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         TaoStyleNeuCan();
-        float width = Mathf.Clamp(Screen.width * 0.27f, 320f, 390f);
+        const float width = 380f;
         const float x = 20f;
-        const float top = 86f;
+        const float top = 162f; // dưới bảng tiền của HUD
         string nutBang = dangMoBang ? "[J] Thu gọn" : "[J] Mở mục tiêu";
         if (GUI.Button(new Rect(x, top, width, 42f),
                 $"MỤC TIÊU NGÀY {ngay}     {nutBang}", toggleStyle))
@@ -189,13 +233,14 @@ public class QuanLyNhiemVu : MonoBehaviour
 
         if (Time.unscaledTime < thoiDiemHetThongBao && !string.IsNullOrEmpty(thongBaoHoanThanh))
         {
-            GUI.Label(new Rect(Screen.width * 0.32f, 28f, Screen.width * 0.36f, 38f),
-                thongBaoHoanThanh, headingStyle);
+            GUI.Box(new Rect(KieuGiaoDien.Rong * 0.3f - 10f, 74f, KieuGiaoDien.Rong * 0.4f + 20f, 50f), GUIContent.none, KieuGiaoDien.Panel);
+            GUI.Label(new Rect(KieuGiaoDien.Rong * 0.3f, 80f, KieuGiaoDien.Rong * 0.4f, 38f),
+                thongBaoHoanThanh, new GUIStyle(headingStyle) { alignment = TextAnchor.MiddleCenter });
         }
 
         if (!dangMoBang) return;
 
-        float panelHeight = ngay == 1 ? 478f : 450f;
+        float panelHeight = ngay == 1 ? 560f : 470f;
         GUI.Box(new Rect(x, top + 50f, width, panelHeight), GUIContent.none, panelStyle);
         GUILayout.BeginArea(new Rect(x + 18f, top + 62f, width - 36f, panelHeight - 20f));
         GUILayout.Label(ngay == 1 ? "HƯỚNG DẪN NGÀY ĐẦU" : "MỤC TIÊU KINH DOANH", headingStyle);
@@ -225,7 +270,9 @@ public class QuanLyNhiemVu : MonoBehaviour
         GUILayout.Label(item.huongDan, instructionStyle);
         string progress = item.loai == LoaiMucTieu.DoanhThu
             ? Tien(item.tienDoTien) + " / " + Tien(item.chiTieuTien)
-            : Mathf.Min(item.tienDo, item.chiTieu) + " / " + item.chiTieu;
+            : item.loai == LoaiMucTieu.GioiHanBoVe
+                ? "bỏ về " + item.tienDo + " / tối đa " + item.chiTieu
+                : Mathf.Min(item.tienDo, item.chiTieu) + " / " + item.chiTieu;
         GUILayout.Label("Tiến độ: " + progress + "    |    Thưởng: " + Tien(item.tienThuong), rewardStyle);
         GUILayout.EndVertical();
         GUILayout.Space(5f);
@@ -250,27 +297,11 @@ public class QuanLyNhiemVu : MonoBehaviour
 
     private void TaoStyleNeuCan()
     {
-        if (panelStyle != null) return;
+        if (panelStyle != null && panelStyle.normal.background != null) return;
 
-        panelTexture = new Texture2D(1, 1);
-        panelTexture.SetPixel(0, 0, new Color(0.055f, 0.09f, 0.12f, 0.94f));
-        panelTexture.Apply();
-        cardTexture = new Texture2D(1, 1);
-        cardTexture.SetPixel(0, 0, new Color(0.09f, 0.145f, 0.17f, 0.98f));
-        cardTexture.Apply();
-
-        panelStyle = new GUIStyle(GUI.skin.box)
-        {
-            normal = { background = panelTexture, textColor = Color.white },
-            border = new RectOffset(12, 12, 12, 12),
-            padding = new RectOffset(12, 12, 10, 10)
-        };
-        cardStyle = new GUIStyle(GUI.skin.box)
-        {
-            normal = { background = cardTexture, textColor = Color.white },
-            border = new RectOffset(8, 8, 8, 8),
-            padding = new RectOffset(10, 10, 7, 7)
-        };
+        // nền bo góc theo bộ style chung
+        panelStyle = new GUIStyle(KieuGiaoDien.Panel) { padding = new RectOffset(12, 12, 10, 10) };
+        cardStyle = new GUIStyle(KieuGiaoDien.The) { padding = new RectOffset(12, 12, 8, 8) };
         headingStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 20,
@@ -295,14 +326,11 @@ public class QuanLyNhiemVu : MonoBehaviour
             fontSize = 13,
             normal = { textColor = new Color(0.62f, 0.93f, 0.78f) }
         };
-        toggleStyle = new GUIStyle(GUI.skin.button)
+        toggleStyle = new GUIStyle(KieuGiaoDien.Nut)
         {
             fontSize = 16,
-            fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft,
-            padding = new RectOffset(14, 10, 5, 5),
-            normal = { textColor = Color.white },
-            hover = { textColor = new Color(0.65f, 1f, 0.9f) }
+            padding = new RectOffset(16, 10, 5, 5)
         };
     }
 

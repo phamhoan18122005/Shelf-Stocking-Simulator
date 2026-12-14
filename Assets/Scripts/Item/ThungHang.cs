@@ -20,6 +20,8 @@ public class ThungHang : MonoBehaviour
     public string MaSanPham => maSanPham;
     public int SoLuongConLai => soLuongConLai;
     public int GiaVonMoiMon => giaVonMoiMon;
+    public int GiaBanLe => giaBanLe;
+    public string TenSanPham => tenSanPham;
     public bool NapMo => napMo;
 
     public void CaiDat(string ma, string ten, int giaVon, int giaBan, int soLuong)

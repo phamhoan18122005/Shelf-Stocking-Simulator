@@ -47,6 +47,18 @@ public class EconomyManager : MonoBehaviour
 
     public void BatCheDoVoTan() => EndlessMode = true;
 
+    /// <summary>Nạp lại từ file lưu (SaveSystem).</summary>
+    public void NapDuLieu(long soDu, long tongDoanhThu, int cap, bool coCanhBaoNo, bool endless)
+    {
+        SoDu = soDu;
+        totalLifetimeRevenue = tongDoanhThu;
+        storeLevel = Mathf.Clamp(cap, 1, 3);
+        hasDebtWarning = coCanhBaoNo;
+        EndlessMode = endless;
+        if (HeThongDatHang.Instance != null) HeThongDatHang.Instance.CapCuaHang = storeLevel;
+        OnSoDuDoi?.Invoke(SoDu);
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }

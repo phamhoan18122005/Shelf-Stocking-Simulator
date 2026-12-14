@@ -85,6 +85,8 @@ public class FirstPersonController : MonoBehaviour
         DiChuyen();
     }
 
+    public float DoNhayChuot { get => doNhayChuot; set => doNhayChuot = Mathf.Max(.01f, value); }
+
     public void SetInputEnabled(bool enabled)
     {
         nhanDauVao = enabled;

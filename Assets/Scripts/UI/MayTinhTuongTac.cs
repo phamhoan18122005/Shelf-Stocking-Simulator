@@ -48,6 +48,7 @@ public class MayTinhTuongTac : MonoBehaviour
     private Text chuTomTatGio;
     private bool dangMoGiaoDien;
     private StoreUI giaoDienMoi;
+    private Text chuNutMuaKe;
 
     public static MayTinhTuongTac Instance { get; private set; }
     public IReadOnlyList<SanPham> DanhMuc => danhMuc;
@@ -108,7 +109,7 @@ public class MayTinhTuongTac : MonoBehaviour
 
     private void Update()
     {
-        if (cameraNhin == null || Keyboard.current == null) return;
+        if (MenuGame.DangMo || cameraNhin == null || Keyboard.current == null) return;
 
         if (dangMoGiaoDien)
         {
@@ -187,6 +188,7 @@ public class MayTinhTuongTac : MonoBehaviour
         Cursor.visible = true;
         if (dieuKhienNguoiChoi != null) dieuKhienNguoiChoi.SetInputEnabled(false);
         CapNhatGiaoDien();
+        CapNhatNutMuaKe();
     }
 
     private void DongGiaoDien()
@@ -240,6 +242,9 @@ public class MayTinhTuongTac : MonoBehaviour
                 }
                 AddButton(giaoDien.transform, "×", new Vector2(.92f, .89f), new Vector2(.98f, .98f),
                     new Color32(71, 87, 101, 255), DongGiaoDien);
+                chuNutMuaKe = AddButton(giaoDien.transform, "", new Vector2(.70f, .015f), new Vector2(.98f, .075f),
+                    new Color32(196, 120, 40, 255), MuaKe);
+                CapNhatNutMuaKe();
             }
             giaoDien.SetActive(false);
             return;
@@ -269,6 +274,8 @@ public class MayTinhTuongTac : MonoBehaviour
         Image thanhDau = CreatePanel(cuaSo.transform, "Top Bar", new Vector2(0, .89f), new Vector2(1, 1), new Color32(28, 43, 57, 255));
         AddText(thanhDau.transform, "MÁY TÍNH  /  ĐẶT HÀNG", 30, TextAnchor.MiddleLeft, new Vector2(.04f, 0), new Vector2(.72f, 1), Color.white);
         AddButton(thanhDau.transform, "ĐÓNG  [ESC]", new Vector2(.82f, .18f), new Vector2(.97f, .82f), new Color32(71, 87, 101, 255), DongGiaoDien);
+        chuNutMuaKe = AddButton(thanhDau.transform, "", new Vector2(.52f, .18f), new Vector2(.80f, .82f), new Color32(196, 120, 40, 255), MuaKe);
+        CapNhatNutMuaKe();
 
         Image bangSanPham = CreatePanel(cuaSo.transform, "Products", new Vector2(.035f, .13f), new Vector2(.65f, .86f), Color.white);
         AddText(bangSanPham.transform, "DANH MỤC HÀNG HÓA", 22, TextAnchor.MiddleLeft, new Vector2(.04f, .86f), new Vector2(.96f, .99f), new Color32(28, 43, 57, 255));
@@ -292,6 +299,28 @@ public class MayTinhTuongTac : MonoBehaviour
         AddButton(khungGioHang.transform, "THANH TOÁN & GIAO HÀNG", new Vector2(.06f, .06f), new Vector2(.94f, .18f), new Color32(34, 145, 96, 255), ThanhToan);
 
         chuThongBao = AddText(cuaSo.transform, "", 18, TextAnchor.MiddleLeft, new Vector2(.04f, .015f), new Vector2(.96f, .105f), new Color32(176, 62, 52, 255));
+    }
+
+    // GDD 6.1: mua thêm kệ 4 ngăn
+    private void MuaKe()
+    {
+        if (QuanLyKe.Instance == null) return;
+        QuanLyKe.Instance.MuaKe(out string ketQua);
+        if (chuThongBao != null) chuThongBao.text = ketQua;
+        if (giaoDienMoi != null && giaoDienMoi.statusText != null) giaoDienMoi.statusText.text = ketQua;
+        soDu = QuanLyNgayMot.Instance.SoDu;
+        if (giaoDienMoi != null) giaoDienMoi.Refresh();
+        CapNhatGiaoDien();
+        CapNhatNutMuaKe();
+    }
+
+    private void CapNhatNutMuaKe()
+    {
+        QuanLyKe ke = QuanLyKe.Instance;
+        if (chuNutMuaKe == null || ke == null) return;
+        chuNutMuaKe.text = ke.DaMoHet
+            ? "ĐÃ ĐỦ " + ke.SoKeToiDa + " KỆ"
+            : "MUA THÊM KỆ 4 NGĂN  " + Tien(ke.GiaMoiKe) + "   (" + ke.SoKeDaMo + "/" + ke.SoKeToiDa + ")";
     }
 
     private void ThayDoiSoLuong(int chiSo, int chenhLech)
@@ -393,12 +422,12 @@ public class MayTinhTuongTac : MonoBehaviour
         return chu;
     }
 
-    private static void AddButton(Transform doiTuongCha, string nhanNut, Vector2 neoMin, Vector2 neoMax, Color mau, Action khiBam)
+    private static Text AddButton(Transform doiTuongCha, string nhanNut, Vector2 neoMin, Vector2 neoMax, Color mau, Action khiBam)
     {
         Image hinhAnh = CreatePanel(doiTuongCha, nhanNut, neoMin, neoMax, mau);
         Button nutBam = hinhAnh.gameObject.AddComponent<Button>();
         ColorBlock cacMau = nutBam.colors; cacMau.highlightedColor = Color.Lerp(mau, Color.white, .18f); cacMau.pressedColor = Color.Lerp(mau, Color.black, .18f); nutBam.colors = cacMau;
         nutBam.onClick.AddListener(() => khiBam());
-        AddText(hinhAnh.transform, nhanNut, 17, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Color.white);
+        return AddText(hinhAnh.transform, nhanNut, 17, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Color.white);
     }
 }

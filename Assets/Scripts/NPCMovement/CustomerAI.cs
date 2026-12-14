@@ -85,6 +85,28 @@ public class CustomerAI : MonoBehaviour
     private Vector3 checkoutStandPosition;
     private float giaTriChiuGia = 1f;
 
+    [Header("Kien nhan khi xep hang (GDD muc 5)")]
+    [Min(1f)] public float kienNhanToiDa = 45f;
+    [Min(3f)] public float thoiGianKetToiDa = 15f; // đứng yên quá lâu khi đang đi: coi là kẹt NavMesh
+    private Vector3 viTriKiemTraKet;
+    private float thoiGianKet;
+    private string bieuCam;
+    private Color mauBieuCam;
+    private float hetBieuCam;
+    private float kienNhanConLai = -1f; // < 0: chua vao hang doi
+    private bool dangDuocQuet;
+    private bool daBoVe;
+    private readonly List<HangTrongGio> hangDaLay = new();
+
+    private struct HangTrongGio
+    {
+        public string ma, ten;
+        public int giaVon, giaBan, soLuong;
+    }
+
+    /// <summary>Khách bỏ về vì giá quá cao, chờ quá lâu hoặc hàng đợi đã đủ.</summary>
+    public static event System.Action OnKhachBoVe;
+
     private NavMeshAgent agent;
     private NPCShoppingList shoppingList;
     private NPCCart npcCart;
@@ -124,6 +146,18 @@ public class CustomerAI : MonoBehaviour
     public string LastError { get; private set; }
     public bool IsWaitingForPlayerCheckout => currentState == CustomerState.CheckingOut && !checkoutCompleted;
     public NPCCart ShoppingCart => npcCart;
+
+    /// <summary>Người chơi bắt đầu quét: dừng đếm kiên nhẫn.</summary>
+    public void BatDauQuet() => dangDuocQuet = true;
+
+    private bool DangChoTrongHang =>
+        kienNhanConLai >= 0f && !dangDuocQuet && !checkoutCompleted &&
+        (currentState == CustomerState.WaitingForQueue ||
+         currentState == CustomerState.MovingToWaitingPoint ||
+         currentState == CustomerState.WaitingForQueueSpace ||
+         currentState == CustomerState.MovingToQueue ||
+         currentState == CustomerState.WaitingInQueue ||
+         currentState == CustomerState.CheckingOut);
 
     public void Initialize(
         NPCDestinationPoint entrance,
@@ -215,6 +249,17 @@ public class CustomerAI : MonoBehaviour
 
     private void Update()
     {
+        KiemTraKet();
+        if (DangChoTrongHang)
+        {
+            kienNhanConLai -= Time.deltaTime;
+            if (kienNhanConLai <= 0f)
+            {
+                BoVe("cho qua " + kienNhanToiDa + " giay");
+                return;
+            }
+        }
+
         switch (currentState)
         {
             case CustomerState.Moving:
@@ -360,10 +405,17 @@ public class CustomerAI : MonoBehaviour
         int gia = product.GiaBanLe;
         float giaMuaNgay = 1.2f * giaTriChiuGia * product.GiaDeXuat;
         float giaTuChoi = 1.5f * giaTriChiuGia * product.GiaDeXuat;
-        bool muaDuoc = gia <= giaMuaNgay || (gia <= giaTuChoi && Random.value < 0.5f);
-        if (!muaDuoc)
+        if (gia > giaTuChoi)
         {
-            Debug.Log(name + " bo qua " + product.TenSanPham + " vi gia " + gia + " cao hon muc chap nhan.", this);
+            HienBieuCam(">:( Đắt quá!", Color.red);
+            BoVe("gia " + product.TenSanPham + " qua cao (" + gia + ")"); // GDD: tuc gian, bo di ngay
+            return;
+        }
+        bool doDu = gia > giaMuaNgay;
+        HienBieuCam(doDu ? ":/ Hơi đắt..." : ":) Giá tốt", doDu ? Color.yellow : Color.green);
+        if (doDu && Random.value >= 0.5f)
+        {
+            Debug.Log(name + " do du, bo lai " + product.TenSanPham + " (gia " + gia + ").", this);
             return;
         }
 
@@ -372,6 +424,12 @@ public class CustomerAI : MonoBehaviour
             Debug.LogWarning("Bo qua do khong du hang: " + product.TenSanPham, this);
             return;
         }
+
+        hangDaLay.Add(new HangTrongGio
+        {
+            ma = product.MaSanPham, ten = product.TenSanPham,
+            giaVon = product.GiaVon, giaBan = gia, soLuong = quantity
+        });
 
         for (int i = 0; i < quantity; i++)
         {
@@ -756,6 +814,17 @@ public class CustomerAI : MonoBehaviour
         if (!ValidateQueueManager())
             return;
 
+        if (kienNhanConLai < 0f)
+        {
+            // GDD: hàng đợi đã đủ 4 người thì khách mới bỏ đi ngay
+            if (queueManager.IsQueueFull())
+            {
+                BoVe("hang doi da du nguoi");
+                return;
+            }
+            kienNhanConLai = kienNhanToiDa;
+        }
+
         StopAgent();
 
         assignedQueuePoint = null;
@@ -1008,6 +1077,7 @@ public class CustomerAI : MonoBehaviour
             CustomerState.Shopping)
         {
             PurchaseAtCurrentPoint();
+            if (daBoVe) return;
 
             MoveToNextPoint();
 
@@ -1179,6 +1249,112 @@ public class CustomerAI : MonoBehaviour
             this
         );
     }
+
+    // GDD: khách bỏ đi, để giỏ lại trên bàn; hàng vẫn là tồn kho để người chơi mang lên kệ lại
+    private void BoVe(string lyDo)
+    {
+        if (daBoVe) return;
+        daBoVe = true;
+        kienNhanConLai = -1f;
+        if (Time.time >= hetBieuCam) HienBieuCam(">:( Bỏ về!", Color.red);
+        Debug.Log(name + " bo ve: " + lyDo, this);
+
+        DeLaiGioHang();
+        npcCart.ClearCart();
+        LeaveQueueIfNeeded();
+        OnKhachBoVe?.Invoke();
+
+        currentIndex = shoppingRoute.IndexOf(exitPoint);
+        if (currentIndex < 0)
+        {
+            FinishShopping();
+            return;
+        }
+        MoveToPosition(exitPoint.transform.position, exitPoint.name, CustomerState.Moving);
+    }
+
+    private void DeLaiGioHang()
+    {
+        Transform ban = checkoutPoint.lookPoint != null ? checkoutPoint.lookPoint : checkoutPoint.transform;
+        for (int i = 0; i < hangDaLay.Count; i++)
+        {
+            HangTrongGio h = hangDaLay[i];
+            GameObject thung = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            thung.transform.position = ban.position + Vector3.up * (0.5f + i * 0.35f);
+            thung.transform.localScale = new Vector3(.4f, .32f, .32f);
+            thung.layer = Mathf.Max(0, LayerMask.NameToLayer("TuongTac"));
+            thung.AddComponent<Rigidbody>();
+            thung.AddComponent<ThungHang>().CaiDat(h.ma, h.ten, h.giaVon, h.giaBan, h.soLuong);
+        }
+        hangDaLay.Clear();
+    }
+
+    private void HienBieuCam(string chu, Color mau)
+    {
+        bieuCam = chu;
+        mauBieuCam = mau;
+        hetBieuCam = Time.time + 2.5f;
+    }
+
+    // T40: khách kẹt khi đang đi thì cho ra về để ngày còn kết thúc được
+    private void KiemTraKet()
+    {
+        bool dangDi = currentState == CustomerState.Moving || currentState == CustomerState.Rotating ||
+                      currentState == CustomerState.LeavingCheckout;
+        if (!dangDi || (transform.position - viTriKiemTraKet).sqrMagnitude > 0.25f)
+        {
+            viTriKiemTraKet = transform.position;
+            thoiGianKet = 0f;
+            return;
+        }
+        thoiGianKet += Time.deltaTime;
+        if (thoiGianKet < thoiGianKetToiDa) return;
+        thoiGianKet = 0f;
+        if (daBoVe || checkoutCompleted || currentState == CustomerState.LeavingCheckout)
+        {
+            Debug.LogWarning(name + " ket tren duong ra, cho roi cua hang.", this);
+            FinishShopping(); // đã trả tiền hoặc đã để giỏ lại: chỉ cần biến mất
+            return;
+        }
+        BoVe("bi ket " + thoiGianKetToiDa + " giay");
+    }
+
+    private void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint || MenuGame.DangMo) return;
+        bool coBieuCam = Time.time < hetBieuCam;
+        if (!DangChoTrongHang && !coBieuCam) return;
+        Camera cam = Camera.main;
+        if (cam == null) return;
+        Vector3 p = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.1f);
+        if (p.z <= 0f) return;
+        if (coBieuCam)
+        {
+            GUI.color = new Color(0f, 0f, 0f, .7f);
+            GUI.DrawTexture(new Rect(p.x - 60f, Screen.height - p.y - 30f, 120f, 22f), Texture2D.whiteTexture);
+            GUI.color = mauBieuCam;
+            GUI.Label(new Rect(p.x - 60f, Screen.height - p.y - 30f, 120f, 22f), bieuCam, KieuBieuCam);
+            GUI.color = Color.white;
+        }
+        if (!DangChoTrongHang) return;
+
+        float daCho = kienNhanToiDa - kienNhanConLai;
+        Rect khung = new Rect(p.x - 40f, Screen.height - p.y, 80f, 9f);
+        GUI.color = Color.black;
+        GUI.DrawTexture(khung, Texture2D.whiteTexture);
+        // GDD: vàng từ giây 23, đỏ từ giây 36 của mốc 45 giây
+        GUI.color = daCho >= kienNhanToiDa * 0.8f ? Color.red : daCho >= kienNhanToiDa * 0.51f ? Color.yellow : Color.green;
+        GUI.DrawTexture(new Rect(khung.x + 1f, khung.y + 1f, (khung.width - 2f) * Mathf.Clamp01(kienNhanConLai / kienNhanToiDa), khung.height - 2f), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+    }
+
+    private static GUIStyle kieuBieuCam;
+    private static GUIStyle KieuBieuCam => kieuBieuCam ??= new GUIStyle(GUI.skin.label)
+    {
+        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+        fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
+        normal = { textColor = Color.white }
+    };
 
     private void LeaveQueueIfNeeded()
     {

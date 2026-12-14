@@ -12,6 +12,8 @@ public class DayOneNpcBootstrap : MonoBehaviour
     private ShelfInventoryManager inventoryManager;
     private readonly Dictionary<ProductData, ShelfInventory> productShelves = new();
     private bool ready;
+    private ODatHang[] cacOKe; // T49: ô kệ cố định trong scene, tìm một lần thay vì mỗi frame
+    private ODatHang[] CacOKe => cacOKe ??= FindObjectsByType<ODatHang>();
     private string setupStatus = "Dang khoi tao NPC va du lieu cua hang.";
     public int SoKhachMucTieu { get; private set; } = 7;
 
@@ -49,7 +51,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
         foreach (ShelfInventory shelf in productShelves.Values) shelf.BeginPhysicalSync();
         var shelfCenters = new Dictionary<ProductData, Vector3>();
         var shelfCounts = new Dictionary<ProductData, int>();
-        foreach (ODatHang slot in FindObjectsByType<ODatHang>())
+        foreach (ODatHang slot in CacOKe)
         {
             ProductData product = ProductFor(slot.MaSanPham);
             if (product != null && productShelves.TryGetValue(product, out ShelfInventory shelf))
@@ -164,7 +166,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
     private List<CustomerSpawner.DayOneCustomerOrder> BuildDayOneOrders(int customerTarget, int minBasket, int maxBasket)
     {
         var stock = new Dictionary<ProductData, int>();
-        foreach (ODatHang slot in FindObjectsByType<ODatHang>())
+        foreach (ODatHang slot in CacOKe)
         {
             ProductData product = ProductFor(slot.MaSanPham);
             if (product == null || slot.SoLuongHienTai <= 0) continue;
@@ -402,62 +404,43 @@ public class DayOneNpcBootstrap : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.skin.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        float width = Mathf.Min(350f, Screen.width - 36f);
-        Rect panel = new Rect(Screen.width - width - 18f, 16f, width, 202f);
-        GUI.Box(panel, GUIContent.none);
+        if (MayTinhTuongTac.NguoiChoiDangMoMayTinh) return; // không đè lên màn hình máy tính đặt hàng
+        if (MenuGame.DangMo || QuanLyNgayMot.DangDinhChi ||
+            QuanLyNgayMot.Instance != null && QuanLyNgayMot.Instance.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.TongKet) return;
+        KieuGiaoDien.BatDauVe();
+        float width = 380f;
+        Rect panel = new Rect(KieuGiaoDien.Rong - width - 20f, 16f, width, 168f);
+        GUI.Box(panel, GUIContent.none, KieuGiaoDien.Panel);
+        GUIStyle heading = new GUIStyle(KieuGiaoDien.TieuDe) { fontSize = 19, alignment = TextAnchor.MiddleLeft };
+        GUIStyle line = new GUIStyle(KieuGiaoDien.Chu) { fontSize = 17 };
+        GUIStyle so = new GUIStyle(KieuGiaoDien.ChuPhai) { fontSize = 17 };
 
-        GUIStyle heading = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 19,
-            fontStyle = FontStyle.Bold,
-            normal = { textColor = Color.white }
-        };
-        GUIStyle line = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 16,
-            normal = { textColor = Color.white },
-            wordWrap = true
-        };
-
-        float x = panel.x + 14f;
-        float y = panel.y + 10f;
-        float textWidth = panel.width - 28f;
-        GUI.Label(new Rect(x, y, textWidth, 25f), "TÌNH TRẠNG CỬA HÀNG", heading);
-        y += 29f;
+        float x = panel.x + 20f, y = panel.y + 12f, w = panel.width - 40f;
+        GUI.Label(new Rect(x, y, w, 28f), "KHÁCH HÀNG HÔM NAY", heading);
+        y += 36f;
 
         QuanLyNgayMot manager = QuanLyNgayMot.Instance;
-        bool isOpen = manager != null &&
-            manager.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.DangMoCua;
-        GUI.Label(new Rect(x, y, textWidth, 23f),
-            "Giờ trong ngày: " + (manager != null ? manager.GioHienTai : "--:--") +
-            (isOpen ? "  |  ĐANG MỞ" : "  |  CHƯA MỞ"), line);
-        y += 24f;
-
+        bool isOpen = manager != null && manager.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.DangMoCua;
         int served = manager != null ? manager.SoKhachDaThanhToan : 0;
         int target = Mathf.Max(SoKhachMucTieu, 0);
         int spawned = spawner != null ? spawner.TotalSpawnedCustomers : 0;
         int active = spawner != null ? spawner.ActiveCustomerCount : 0;
-        GUI.Label(new Rect(x, y, textWidth, 23f),
-            $"Khách đã vào: {spawned}/{target}  |  Đang trong cửa hàng: {active}", line);
-        y += 24f;
-        GUI.Label(new Rect(x, y, textWidth, 23f), $"Đã thanh toán: {served}/{target}", line);
-        y += 25f;
 
-        string next = !isOpen
-            ? "Nhấn O để mở cửa hàng và bắt đầu đón khách."
-            : spawner != null && spawner.IsSpawning
-                ? $"Khách tiếp theo dự kiến sau {spawner.SecondsUntilNextSpawn:0} giây."
-                : spawner != null && spawned >= target
-                    ? "Đã gọi đủ khách; họ đang hoàn tất mua sắm."
-                    : "Đang chờ khách xuất hiện; xem trạng thái bên dưới.";
-        GUI.Label(new Rect(x, y, textWidth, 26f), next, line);
-        y += 26f;
+        GUI.Label(new Rect(x, y, w, 26f), "Đã vào / đang trong tiệm", line);
+        GUI.Label(new Rect(x, y, w, 26f), spawned + "/" + target + "  •  " + active, so);
+        y += 28f;
+        GUI.Label(new Rect(x, y, w, 26f), "Đã thanh toán", line);
+        GUI.Label(new Rect(x, y, w, 26f), served + "/" + target, so);
+        y += 30f;
+        KieuGiaoDien.VeThanhTienDo(new Rect(x, y, w, 8f), target > 0 ? (float)served / target : 0f, KieuGiaoDien.MauXanh);
+        y += 14f;
 
-        string status = !ready
-            ? setupStatus
-            : spawner != null ? spawner.LastSpawnStatus : "Chưa có CustomerSpawner.";
-        GUI.Label(new Rect(x, y, textWidth, panel.yMax - y - 8f), status, line);
+        string next = !ready ? setupStatus
+            : !isOpen ? "Cửa hàng chưa mở."
+            : spawner != null && spawner.IsSpawning ? $"Khách tiếp theo sau khoảng {spawner.SecondsUntilNextSpawn:0} giây."
+            : spawner != null && spawned >= target ? "Đã đủ khách hôm nay; chờ họ mua xong."
+            : "Đang chờ khách đến.";
+        GUI.Label(new Rect(x, y, w, 26f), next, KieuGiaoDien.ChuNho);
     }
 
     private void OnDestroy() { if (Instance == this) Instance = null; }

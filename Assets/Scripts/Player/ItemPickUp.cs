@@ -223,8 +223,9 @@ public class ItemPickUp : MonoBehaviour
             if (!thungHang.NapMo)
             {
                 thungHang.MoNap();
+                AmThanhGame.Phat(LoaiAmThanh.MoThung);
                 if (QuanLyNgayMot.Instance != null)
-                    QuanLyNgayMot.Instance.CapNhatThongBao("Da mo thung. Nhin vao ke va nhan F de xep tung mon.");
+                    QuanLyNgayMot.Instance.CapNhatThongBao("Đã mở thùng. Nhìn vào kệ và nhấn F để xếp từng món.");
                 return;
             }
 
@@ -232,13 +233,14 @@ public class ItemPickUp : MonoBehaviour
             if (oTrong == null)
             {
                 if (QuanLyNgayMot.Instance != null)
-                    QuanLyNgayMot.Instance.CapNhatThongBao("Khong tim thay o trong phu hop. Hay nhin vao mot o ke gan hon.");
+                    QuanLyNgayMot.Instance.BaoLoi(LyDoKhongXepDuoc(thungHang.MaSanPham));
                 return;
             }
 
             GameObject sanPhamMoi = thungHang.LayMotMon();
             if (sanPhamMoi != null && oTrong.DatVat(sanPhamMoi))
             {
+                AmThanhGame.Phat(LoaiAmThanh.DatHang);
                 if (quanLyNhiemVu != null) quanLyNhiemVu.TangTienDo();
                 if (QuanLyNgayMot.Instance != null)
                     QuanLyNgayMot.Instance.CapNhatThongBao("Đã xếp " + sanPhamMoi.name + " lên kệ.");
@@ -270,6 +272,21 @@ public class ItemPickUp : MonoBehaviour
             if (quanLyNhiemVu != null) quanLyNhiemVu.TangTienDo();
             Debug.Log("F: dat thanh cong " + hang.name + " vao " + oDat.name);
         }
+    }
+
+    // GDD 5.1: nói rõ vì sao không xếp được (ô đầy hay sai loại) thay vì im lặng
+    private string LyDoKhongXepDuoc(string maSanPham)
+    {
+        if (Physics.Raycast(camNhin.position, camNhin.forward, out RaycastHit hit, khoangCachNhat + 1f, lopODat, QueryTriggerInteraction.Collide))
+        {
+            ODatHang o = hit.collider.GetComponent<ODatHang>();
+            if (o != null && o.DaKhoa)
+                return "Kệ này chưa mua. Mua thêm kệ ở máy tính (" + QuanLyKe.Instance.GiaMoiKe.ToString("N0") + " đ/kệ).";
+            if (o != null && !string.IsNullOrEmpty(o.MaSanPham) && o.MaSanPham != maSanPham)
+                return "Ô này đang bày loại hàng khác. Mỗi ô chỉ chứa một loại sản phẩm.";
+            if (o != null && o.DaDay) return "Ô kệ đã đầy.";
+        }
+        return "Không có ô trống phù hợp gần chỗ bạn nhìn. Hãy lại gần kệ hơn.";
     }
 
     private ODatHang TimOTrongGanNhat(string maSanPham)

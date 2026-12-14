@@ -42,28 +42,21 @@ public class ProductData : ScriptableObject
     [Min(1)] public int capMoKhoa = 1;
     public GameObject model;
 
-    private int giaDeXuatGoc;
+    // Giá người chơi dán khi đang chơi; không serialize để không ghi đè giá đề xuất trong file asset
+    [System.NonSerialized] private int giaBanRuntime;
 
     public string MaSanPham => !string.IsNullOrEmpty(maSanPham) ? maSanPham : productID;
     public string TenSanPham => !string.IsNullOrEmpty(tenSanPham) ? tenSanPham : productName;
     public int GiaMoiThung => giaMoiThung;
     public int SoLuongMoiThung => Mathf.Max(1, soLuongMoiThung);
-    public int GiaBanLe => giaBanLe > 0 ? giaBanLe : price;
-    public int GiaDeXuat => giaDeXuatGoc > 0 ? giaDeXuatGoc : GiaBanLe;
+    public int GiaDeXuat => giaBanLe > 0 ? giaBanLe : price;
+    public int GiaBanLe => giaBanRuntime > 0 ? giaBanRuntime : GiaDeXuat;
     public int CapMoKhoa => Mathf.Max(1, capMoKhoa);
     public GameObject Model => model != null ? model : productPrefab;
     public int GiaVon => GiaMoiThung > 0 ? GiaMoiThung / SoLuongMoiThung : 0;
 
     public void SetRuntimeRetailPrice(int value)
     {
-        if (giaDeXuatGoc <= 0) giaDeXuatGoc = GiaBanLe;
-        giaBanLe = Mathf.Max(GiaVon, value);
-        price = giaBanLe;
-    }
-
-    private void OnEnable()
-    {
-        if (giaDeXuatGoc <= 0)
-            giaDeXuatGoc = GiaBanLe;
+        giaBanRuntime = Mathf.Max(GiaVon, value);
     }
 }
