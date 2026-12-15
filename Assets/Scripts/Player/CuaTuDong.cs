@@ -35,6 +35,7 @@ public class CuaTuDong : MonoBehaviour
     private FirstPersonController dieuKhienNguoiChoi;
     private Vector3 tamVungCua;
     private float nuaChieuRongLoDi = 1.65f;
+    private float khoangTruot = 1.5f;
 
     public Vector3 HuongRaNgoai
     {
@@ -86,6 +87,13 @@ public class CuaTuDong : MonoBehaviour
         }
         else if (transform.parent != null)
             trucTruotCua = transform.parent.right;
+        // cánh chỉ trượt đúng bề rộng của nó: cửa sát góc nhà, trượt xa hơn thì cánh lòi ra ngoài tường hông
+        Renderer hinhCanh = canhCua.GetComponentInChildren<Renderer>();
+        if (hinhCanh != null)
+        {
+            Vector3 kt = hinhCanh.bounds.size;
+            khoangTruot = Mathf.Abs(trucTruotCua.x) * kt.x + Mathf.Abs(trucTruotCua.z) * kt.z;
+        }
         TimNguoiChoi();
     }
 
@@ -109,7 +117,7 @@ public class CuaTuDong : MonoBehaviour
             dieuKhienNguoiChoi.SetDoorPassThrough(canMo && NguoiChoiTrongLoDi());
         if (moBangTruot)
         {
-            float khoangMo = Mathf.Max(Mathf.Abs(doDichChuyenKhiMo.x), 1.5f);
+            float khoangMo = khoangTruot;
             Vector3 viTriDich = canMo ? viTriDongWorld - trucTruotCua * khoangMo : viTriDongWorld;
             canhCua.position = Vector3.Lerp(canhCua.position, viTriDich,
                 tocDoMoDong * Time.deltaTime);

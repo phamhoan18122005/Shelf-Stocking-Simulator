@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
   m_Name: PRD_DETERGENT_LIQUID
   m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  productID: 
+  productName: 
+  category: 0
+  price: 0
+  icon: {fileID: 21300000, guid: 119daafd9a934a846882ac6cd5bc1228, type: 3}
+  productPrefab: {fileID: 0}
   maSanPham: PRD_DETERGENT_LIQUID
   tenSanPham: "N\u01B0\u1EDBc gi\u1EB7t"
   nhom: 3
-  giaMoiThung: 360000
-  soLuongMoiThung: 6
+  giaMoiThung: 480000
+  soLuongMoiThung: 8
   giaBanLe: 95000
   capMoKhoa: 2
   model: {fileID: 1199717994328031500, guid: d02c841f1df587d469589648593d072c, type: 3}

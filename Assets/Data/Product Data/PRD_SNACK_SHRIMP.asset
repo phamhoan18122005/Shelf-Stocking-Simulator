@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
   m_Name: PRD_SNACK_SHRIMP
   m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  productID: 
+  productName: 
+  category: 0
+  price: 0
+  icon: {fileID: 21300000, guid: f9fe7f0bb1b25e942aad941eba929b3f, type: 3}
+  productPrefab: {fileID: 0}
   maSanPham: PRD_SNACK_SHRIMP
   tenSanPham: "Snack t\xF4m"
   nhom: 0
-  giaMoiThung: 64000
-  soLuongMoiThung: 8
+  giaMoiThung: 48000
+  soLuongMoiThung: 6
   giaBanLe: 14000
   capMoKhoa: 1
   model: {fileID: -3165218730597594027, guid: 6b8457954505f944abc4767540fb8144, type: 3}

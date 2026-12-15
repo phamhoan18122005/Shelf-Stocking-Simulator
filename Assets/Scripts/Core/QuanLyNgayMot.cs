@@ -59,12 +59,15 @@ public class QuanLyNgayMot : MonoBehaviour
     private long tongHoaDonNpc;
     private readonly Dictionary<NPCCartItem, int> daQuetNpc = new Dictionary<NPCCartItem, int>(); // GDD: quét từng món
     private bool dangChinhGia;
+    private string chuoiGia = "";
+    private bool hetNgay; // khách đã về hết sau 20:00: người chơi tự nhấn Enter để chốt ngày // ô nhập giá: người chơi gõ số trực tiếp
     private ODatHang oDangChinhGia;
     private int giaDangChinh;
     private FirstPersonController dieuKhienNguoiChoi;
     private bool daThanhToanThue;
     private bool dangChoKhachKetThucNgay;
     private int ngayHienTai = 1;
+    private int capVuaLen; // > 0: lần chốt ngày vừa rồi lên cấp này
     private string thongTinNgayMai = ""; // dòng lên cấp / mở khóa / tiền thuê ngày mai trên bảng tổng kết
     private Texture2D invoicePanelTexture;
     private Texture2D invoiceCardTexture;
@@ -127,7 +130,7 @@ public class QuanLyNgayMot : MonoBehaviour
         if (GetComponent<MenuGame>() == null) gameObject.AddComponent<MenuGame>();
         if (GetComponent<NhanGiaKe>() == null) gameObject.AddComponent<NhanGiaKe>();
         if (GetComponent<QuanLyKe>() == null) gameObject.AddComponent<QuanLyKe>();
-        soDu = tienBanDau;
+        soDu = (int)EconomyManager.TienDau(tienBanDau);
         if (GetComponent<GameManager>() == null)
             gameObject.AddComponent<GameManager>();
         EconomyManager economy = GetComponent<EconomyManager>();
@@ -191,16 +194,20 @@ public class QuanLyNgayMot : MonoBehaviour
         if (MenuGame.DangMo) return; // tạm dừng: đồng hồ ngày chạy theo unscaled time nên phải dừng tay
         CapNhatMatTroi();
         if (trangThai != TrangThaiNgay.ChuanBi && trangThai != TrangThaiNgay.TongKet)
-            thoiGianTrongNgay = Mathf.Min(480f, thoiGianTrongNgay + Time.unscaledDeltaTime);
+            thoiGianTrongNgay = Mathf.Min(480f, thoiGianTrongNgay + Time.unscaledDeltaTime * EconomyManager.TocDoNgay);
         if (trangThai == TrangThaiNgay.DangMoCua && thoiGianTrongNgay >= 480f && !dangChoKhachKetThucNgay)
         {
             dangChoKhachKetThucNgay = true;
             DayOneNpcBootstrap.Instance?.StopDayCustomers();
             thongBao = "Đã đến 20:00. Cửa hàng đóng cửa, đang chờ khách rời quầy.";
         }
-        if (dangChoKhachKetThucNgay && trangThai == TrangThaiNgay.DangMoCua &&
+        if (dangChoKhachKetThucNgay && !hetNgay && trangThai == TrangThaiNgay.DangMoCua &&
             DayOneNpcBootstrap.Instance != null && DayOneNpcBootstrap.Instance.ActiveCustomerCount == 0)
-            ChotNgay();
+        {
+            hetNgay = true;
+            AmThanhGame.Phat(LoaiAmThanh.Chuong);
+            thongBao = "Hết giờ làm việc. Nhấn Enter khi bạn muốn kết thúc ngày.";
+        }
 
         if (Keyboard.current == null) return;
 
@@ -214,10 +221,19 @@ public class QuanLyNgayMot : MonoBehaviour
         {
             if (Keyboard.current.oKey.wasPressedThisFrame)
                 MoCuaHang();
+            if (Keyboard.current.pKey.wasPressedThisFrame)
+                BatDauChinhGia();
             return;
         }
 
-        if (trangThai == TrangThaiNgay.TongKet) return;
+        if (trangThai == TrangThaiNgay.TongKet)
+        {
+            // Enter = sang ngày mới (cùng việc với nút trên bảng tổng kết); phá sản thì phải bấm chơi lại
+            TrangThaiGame tt = GameManager.Instance != null ? GameManager.Instance.TrangThai : TrangThaiGame.DaySummary;
+            if (Keyboard.current.enterKey.wasPressedThisFrame && tt != TrangThaiGame.GameOver)
+                BatDauNgayTiepTheo(tt == TrangThaiGame.Victory);
+            return;
+        }
 
         if (trangThai == TrangThaiNgay.DangThanhToan)
         {
@@ -246,6 +262,9 @@ public class QuanLyNgayMot : MonoBehaviour
 
         if (Keyboard.current.pKey.wasPressedThisFrame)
             BatDauChinhGia();
+
+        if (hetNgay && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame))
+            ChotNgay();
 
         if (Keyboard.current.qKey.wasPressedThisFrame)
             ThuMoHoaDonNpc();
@@ -314,8 +333,22 @@ public class QuanLyNgayMot : MonoBehaviour
         return true;
     }
 
+    /// <summary>Hủy mua kệ khi chưa đặt xuống: trả lại tiền.</summary>
+    public void HoanTienKe(int gia)
+    {
+        if (gia <= 0) return;
+        soDu += gia;
+        chiPhiMuaKe = Mathf.Max(0, chiPhiMuaKe - gia);
+        EconomyManager.Instance?.Thu(gia, LoaiGiaoDich.MuaKe);
+    }
+
     private void MoCuaHang()
     {
+        if (QuanLyKe.DangDiChuyenKe)
+        {
+            BaoLoi("Hãy đặt kệ đang cầm xuống trước khi mở cửa hàng.");
+            return;
+        }
         if (DemHangTrenKe() == 0)
         {
             BaoLoi("Hãy xếp ít nhất một mặt hàng lên kệ trước khi mở cửa hàng.");
@@ -594,6 +627,7 @@ public class QuanLyNgayMot : MonoBehaviour
 
     private void ChotNgay()
     {
+        hetNgay = false;
         trangThai = TrangThaiNgay.TongKet;
         if (!daThanhToanThue)
         {
@@ -615,6 +649,8 @@ public class QuanLyNgayMot : MonoBehaviour
         int capTruocChot = CapCuaHang;
         economy?.XetKetQuaNgay();
         thongTinNgayMai = TaoThongTinNgayMai(capTruocChot);
+        capVuaLen = CapCuaHang > capTruocChot ? CapCuaHang : 0;
+        if (capVuaLen > 0) AmThanhGame.Phat(LoaiAmThanh.Chuong);
         if (GameManager.Instance != null && GameManager.Instance.TrangThai == TrangThaiGame.GameOver)
             SaveSystem.Xoa(); // GDD: phá sản thì chơi lại từ đầu, không được tải lại
         if (GameManager.Instance != null && GameManager.Instance.TrangThai == TrangThaiGame.DayRunning)
@@ -657,6 +693,14 @@ public class QuanLyNgayMot : MonoBehaviour
         if (GameManager.Instance != null) GameManager.Instance.DatTrangThai(TrangThaiGame.DayPrep);
         int thueToiNay = CapCuaHang == 1 ? 140000 : CapCuaHang == 2 ? 430000 : 630000;
         thongBao = "Ngày " + ngayHienTai + " bắt đầu. 20:00 tối nay trừ " + Tien(thueToiNay) + " tiền thuê. Bổ sung hàng trước khi mở cửa.";
+        if (capVuaLen > 0)
+        {
+            int soMonMoi = 0;
+            ProductDatabase db = Resources.Load<ProductDatabase>("ShelfStocking/ProductDatabase");
+            if (db != null) foreach (ProductData p in db.TatCa) if (p != null && p.CapMoKhoa == capVuaLen) soMonMoi++;
+            thongBao = "CẤP " + capVuaLen + ": máy tính đặt hàng có thêm " + soMonMoi + " mặt hàng mới; khách đông hơn và mua nhiều hơn. 20:00 tối nay trừ " + Tien(thueToiNay) + " tiền thuê.";
+            capVuaLen = 0;
+        }
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
         if (dieuKhienNguoiChoi != null) dieuKhienNguoiChoi.SetInputEnabled(true);
@@ -687,8 +731,10 @@ public class QuanLyNgayMot : MonoBehaviour
             storeLevel = eco.StoreLevel,
             hasDebtWarning = eco.HasDebtWarning,
             endless = eco.EndlessMode,
-            soKe = QuanLyKe.Instance != null ? QuanLyKe.Instance.SoKeDaMo : QuanLyKe.SoKeBanDau
+            soKe = QuanLyKe.Instance != null ? QuanLyKe.Instance.SoKeDaMo : QuanLyKe.SoKeBanDau,
+            cacKe = QuanLyKe.Instance != null ? QuanLyKe.Instance.LuuCacKe() : new List<KeLuu>()
         };
+        if (QuanLyKe.Instance != null && QuanLyKe.Instance.LuuQuay(out KeLuu quay)) { du.coQuay = true; du.quay = quay; }
         foreach (ODatHang o in FindObjectsByType<ODatHang>())
         {
             if (o.SoLuongHienTai <= 0 || string.IsNullOrEmpty(o.MaSanPham)) continue;
@@ -732,7 +778,8 @@ public class QuanLyNgayMot : MonoBehaviour
             soDu = (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, eco.SoDu));
         }
 
-        QuanLyKe.Instance?.DatSoKe(du.soKe); // mở kệ trước khi xếp lại hàng vào ô
+        QuanLyKe.Instance?.TaiCacKe(du.cacKe); // dựng lại kệ trước khi xếp lại hàng vào ô
+        if (du.coQuay) QuanLyKe.Instance?.TaiQuay(du.quay);
         var oTheoDuongDan = new Dictionary<string, ODatHang>();
         foreach (ODatHang o in FindObjectsByType<ODatHang>()) oTheoDuongDan[DuongDanTrongScene(o.transform)] = o;
         int oKhongThay = 0;
@@ -758,16 +805,20 @@ public class QuanLyNgayMot : MonoBehaviour
     // Tạo lại đúng số món trong ô bằng một thùng tạm, dùng lại cách xếp hàng sẵn có
     private void XepLaiO(ODatHang o, OKeLuu s)
     {
-        ThungHang tam = TaoThung(s.ma, s.ten, s.giaVon, s.giaBan, s.soLuong, o.transform.position, Quaternion.identity);
-        tam.MoNap();
-        GameObject mon;
-        while ((mon = tam.LayMotMon()) != null)
+        // một thùng tạm có giới hạn sức chứa, ô kệ nhỏ chứa tới 24 món nên lặp tới khi đủ số đã lưu
+        for (int lan = 0; lan < 10 && o.SoLuongHienTai < s.soLuong && !o.DaDay; lan++)
         {
-            if (o.DatVat(mon)) continue;
-            Destroy(mon);
-            break;
+            ThungHang tam = TaoThung(s.ma, s.ten, s.giaVon, s.giaBan, s.soLuong - o.SoLuongHienTai, o.transform.position, Quaternion.identity);
+            tam.MoNap();
+            GameObject mon;
+            while (o.SoLuongHienTai < s.soLuong && (mon = tam.LayMotMon()) != null)
+            {
+                if (o.DatVat(mon)) continue;
+                Destroy(mon);
+                break;
+            }
+            Destroy(tam.gameObject);
         }
-        Destroy(tam.gameObject);
     }
 
     private static ThungHang TaoThung(string ma, string ten, int giaVon, int giaBan, int soLuong, Vector3 viTri, Quaternion xoay)
@@ -826,6 +877,7 @@ public class QuanLyNgayMot : MonoBehaviour
         oDangChinhGia = diemTrung.collider.GetComponentInParent<ODatHang>();
         if (oDangChinhGia == null || oDangChinhGia.SoLuongHienTai == 0) return;
         giaDangChinh = oDangChinhGia.GiaBanLe;
+        chuoiGia = giaDangChinh.ToString();
         dangChinhGia = true;
         if (dieuKhienNguoiChoi != null) dieuKhienNguoiChoi.SetInputEnabled(false);
         Cursor.lockState = CursorLockMode.None;
@@ -834,26 +886,38 @@ public class QuanLyNgayMot : MonoBehaviour
 
     private void XuLyChinhGia()
     {
-        if (Keyboard.current.upArrowKey.wasPressedThisFrame) giaDangChinh += 1000;
-        if (Keyboard.current.downArrowKey.wasPressedThisFrame)
-        {
-            int giaSan = oDangChinhGia != null ? oDangChinhGia.GiaVonMoiMon : 1000;
-            if (giaDangChinh - 1000 < giaSan) BaoLoi("Không thể đặt giá thấp hơn giá vốn " + Tien(giaSan) + ".");
-            giaDangChinh = Mathf.Max(giaSan, giaDangChinh - 1000);
-        }
-        if (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.eKey.wasPressedThisFrame)
+        if (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame)
             XacNhanGia();
         if (Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            dangChinhGia = false;
-            if (dieuKhienNguoiChoi != null) dieuKhienNguoiChoi.SetInputEnabled(true);
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
+            HuyChinhGia();
+    }
+
+    private void DoiGia(int chenh)
+    {
+        giaDangChinh = Mathf.Clamp(giaDangChinh + chenh, 0, GiaToiDa);
+        chuoiGia = giaDangChinh.ToString();
+    }
+
+    private const int GiaToiDa = 99999000;
+
+    private void HuyChinhGia()
+    {
+        dangChinhGia = false;
+        if (dieuKhienNguoiChoi != null) dieuKhienNguoiChoi.SetInputEnabled(true);
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
     private void XacNhanGia()
     {
+        int giaSan = oDangChinhGia != null ? oDangChinhGia.GiaVonMoiMon : 0;
+        if (giaDangChinh < giaSan)
+        {
+            BaoLoi("Không thể đặt giá thấp hơn giá vốn " + Tien(giaSan) + ".");
+            giaDangChinh = giaSan;
+            chuoiGia = giaSan.ToString();
+            return;
+        }
         if (oDangChinhGia != null) oDangChinhGia.CaiDatGiaBan(giaDangChinh);
         if (oDangChinhGia != null && QuanLyNhiemVu.Instance != null)
             QuanLyNhiemVu.Instance.GhiDinhGia();
@@ -967,9 +1031,9 @@ public class QuanLyNgayMot : MonoBehaviour
         if (trangThai == TrangThaiNgay.ChuanBi)
         {
             if (DangNhinOCoHang(out ODatHang o))
-                KieuGiaoDien.VeDongPhim(cao - 150f, "P", "Chỉnh giá (" + Tien(o.GiaBanLe) + ")", "O", "Mở cửa hàng", "J", "Mục tiêu", "Esc", "Tạm dừng");
+                KieuGiaoDien.VeDongPhim("P", "Chỉnh giá (" + Tien(o.GiaBanLe) + ")", "O", "Mở cửa hàng", "J", "Mục tiêu", "Esc", "Tạm dừng");
             else
-                KieuGiaoDien.VeDongPhim(cao - 150f, "O", "Mở cửa hàng", "J", "Mục tiêu", "Esc", "Tạm dừng");
+                KieuGiaoDien.VeDongPhim("O", "Mở cửa hàng", "J", "Mục tiêu", "Esc", "Tạm dừng");
             return;
         }
 
@@ -984,7 +1048,15 @@ public class QuanLyNgayMot : MonoBehaviour
             if (GUI.Button(r, "[Q]  THANH TOÁN CHO KHÁCH Ở QUẦY", nhay)) ThuMoHoaDonNpc();
         }
         else if (DangNhinOCoHang(out ODatHang o))
-            KieuGiaoDien.VeDongPhim(cao - 150f, "P", "Chỉnh giá (" + Tien(o.GiaBanLe) + ")", "J", "Mục tiêu");
+            KieuGiaoDien.VeDongPhim("P", "Chỉnh giá (" + Tien(o.GiaBanLe) + ")", "J", "Mục tiêu");
+        if (hetNgay)
+        {
+            KieuGiaoDien.VeDongPhim("Enter", "Kết thúc ngày");
+            GUIStyle bang = new GUIStyle(KieuGiaoDien.TieuDe) { fontSize = 24 };
+            Rect r = new Rect(rong * .5f - 330f, 76f, 660f, 64f); // dưới dải cảnh báo nợ
+            GUI.Box(r, GUIContent.none, KieuGiaoDien.Panel);
+            GUI.Label(r, "HẾT GIỜ LÀM VIỆC  •  Nhấn [Enter] để kết thúc ngày", bang);
+        }
     }
 
     private bool DangNhinOCoHang(out ODatHang o)
@@ -996,33 +1068,36 @@ public class QuanLyNgayMot : MonoBehaviour
         return o != null && o.SoLuongHienTai > 0;
     }
 
-    // Góc trên trái: tiền, ngày/giờ/trạng thái, thanh tiến độ lên cấp
+    // Góc trên phải (kiểu Supermarket Simulator): cấp + tiến độ, số dư; bên dưới trạng thái cửa, ngày, giờ
     private void VeBangTien()
     {
-        Rect khung = new Rect(20f, 16f, 520f, 132f);
-        GUI.Box(khung, GUIContent.none, KieuGiaoDien.Panel);
-        GUIStyle tien = KieuGiaoDien.Tien;
-        if (soDu < 0)
-        {
-            tien = new GUIStyle(tien);
-            tien.normal.textColor = Mathf.Repeat(Time.unscaledTime, .8f) < .4f ? KieuGiaoDien.MauDo : Color.white;
-        }
-        GUI.Label(new Rect(40f, 24f, 300f, 38f), Tien(soDu), tien);
+        const float w = 400f;
+        float x = KieuGiaoDien.Rong - w - 20f;
+        GUI.Box(new Rect(x, 16f, w, 78f), GUIContent.none, KieuGiaoDien.Panel);
+
+        long mucTieu = CapCuaHang == 1 ? EconomyManager.MocCap2 : CapCuaHang == 2 ? EconomyManager.MocCap3 : 0L;
+        long tichLuy = EconomyManager.Instance != null ? EconomyManager.Instance.TotalLifetimeRevenue : 0L;
+        GUIStyle nho = new GUIStyle(KieuGiaoDien.ChuNho) { fontSize = 14 };
+        GUIStyle cap = new GUIStyle(KieuGiaoDien.Chu) { fontSize = 17 };
+        cap.normal.textColor = KieuGiaoDien.MauNhan;
+        GUI.Label(new Rect(x + 16f, 20f, 160f, 24f), "CẤP CỬA HÀNG " + CapCuaHang, cap);
+        KieuGiaoDien.VeThanhTienDo(new Rect(x + 16f, 48f, 160f, 10f), mucTieu > 0 ? (float)tichLuy / mucTieu : 1f, KieuGiaoDien.MauNhan);
+        GUI.Label(new Rect(x + 16f, 60f, 180f, 22f), mucTieu <= 0 ? "Thắng: " + Tien((long)EconomyManager.TienThang)
+            : tichLuy >= mucTieu ? "Đủ! Lên cấp khi chốt ngày"
+            : tichLuy.ToString("N0") + " / " + mucTieu.ToString("N0"), nho);
+
+        GUIStyle tien = new GUIStyle(KieuGiaoDien.Tien) { alignment = TextAnchor.MiddleRight, fontSize = 36, wordWrap = false };
+        if (soDu < 0) tien.normal.textColor = Mathf.Repeat(Time.unscaledTime, .8f) < .4f ? KieuGiaoDien.MauDo : Color.white;
+        GUI.Label(new Rect(x + 190f, 16f, w - 206f, 78f), Tien(soDu), tien);
 
         bool moCua = (trangThai == TrangThaiNgay.DangMoCua || trangThai == TrangThaiNgay.DangThanhToan) && !dangChoKhachKetThucNgay;
-        GUIStyle trangThaiCua = new GUIStyle(KieuGiaoDien.ChuPhai) { fontSize = 16 };
-        trangThaiCua.normal.textColor = moCua ? KieuGiaoDien.MauXanh : KieuGiaoDien.MauDo;
-        GUI.Label(new Rect(300f, 26f, 220f, 34f), moCua ? "● ĐANG MỞ CỬA" : "● ĐÃ ĐÓNG CỬA", trangThaiCua);
-        GUI.Label(new Rect(40f, 64f, 460f, 30f), "Ngày " + ngayHienTai + "   •   " + GioTrongNgay() + "   •   Cấp " + CapCuaHang, KieuGiaoDien.Chu);
-
-        long mucTieu = CapCuaHang == 1 ? 800000L : CapCuaHang == 2 ? 3500000L : 0L;
-        long tichLuy = EconomyManager.Instance != null ? EconomyManager.Instance.TotalLifetimeRevenue : 0L;
-        if (mucTieu > 0)
-        {
-            KieuGiaoDien.VeThanhTienDo(new Rect(40f, 106f, 200f, 10f), (float)tichLuy / mucTieu, KieuGiaoDien.MauNhan);
-            GUI.Label(new Rect(252f, 96f, 270f, 30f), "Lên cấp " + (CapCuaHang + 1) + ": " + Tien(tichLuy) + " / " + Tien(mucTieu), KieuGiaoDien.ChuNho);
-        }
-        else GUI.Label(new Rect(40f, 96f, 460f, 30f), "Cấp tối đa. Chiến thắng khi có 7.000.000 đ lúc chốt ngày.", KieuGiaoDien.ChuNho);
+        Rect dong2 = new Rect(x, 100f, w, 50f);
+        GUI.Box(dong2, GUIContent.none, KieuGiaoDien.Panel);
+        GUIStyle cua = new GUIStyle(KieuGiaoDien.Chu) { fontSize = 17 };
+        cua.normal.textColor = moCua ? KieuGiaoDien.MauXanh : KieuGiaoDien.MauDo;
+        GUI.Label(new Rect(x + 16f, 100f, 150f, 50f), moCua ? "● ĐANG MỞ" : "● ĐÃ ĐÓNG", cua);
+        GUIStyle gio = new GUIStyle(KieuGiaoDien.Chu) { fontSize = 28, alignment = TextAnchor.MiddleRight };
+        GUI.Label(new Rect(x + 150f, 100f, w - 166f, 50f), "NGÀY " + ngayHienTai + "   " + GioTrongNgay(), gio);
     }
 
     // Dòng thông báo ở giữa phía dưới màn hình; lỗi thì nhấp nháy đỏ
@@ -1114,7 +1189,8 @@ public class QuanLyNgayMot : MonoBehaviour
         invoiceButtonTexture = TaoTexture(new Color32(35, 91, 112, 255));
         invoiceButtonHoverTexture = TaoTexture(new Color32(49, 125, 145, 255));
 
-        Font readableFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        KieuGiaoDien.TaoNeuCan();
+        Font readableFont = KieuGiaoDien.Font;
         invoicePanelStyle = new GUIStyle(GUI.skin.box)
         {
             normal = { background = invoicePanelTexture, textColor = Color.white },
@@ -1207,8 +1283,22 @@ public class QuanLyNgayMot : MonoBehaviour
         SanPhamHangHoa mau = oDangChinhGia != null ? oDangChinhGia.GetComponentInChildren<SanPhamHangHoa>() : null;
         GUIStyle giua = new GUIStyle(kieu) { alignment = TextAnchor.MiddleCenter };
         if (mau != null) GUI.Label(new Rect(khung.x, khung.y + 60, khung.width, 30), mau.TenSanPham, giua);
-        GUIStyle gia = new GUIStyle(KieuGiaoDien.Tien) { fontSize = 44, alignment = TextAnchor.MiddleCenter };
-        GUI.Label(new Rect(khung.x, khung.y + 96, khung.width, 60), "◀  " + Tien(giaDangChinh) + "  ▶", gia);
+        // ◀ ▶ đổi 1.000 đ, ô giữa gõ số trực tiếp
+        GUIStyle nutGia = new GUIStyle(KieuGiaoDien.Nut) { fontSize = 30 };
+        if (GUI.Button(new Rect(khung.x + 40, khung.y + 100, 64, 56), "◀", nutGia)) DoiGia(-1000);
+        if (GUI.Button(new Rect(khung.x + khung.width - 104, khung.y + 100, 64, 56), "▶", nutGia)) DoiGia(1000);
+        GUIStyle oNhap = new GUIStyle(GUI.skin.textField) { font = KieuGiaoDien.Font, fontSize = 36, alignment = TextAnchor.MiddleCenter };
+        oNhap.normal.textColor = oNhap.focused.textColor = KieuGiaoDien.MauXanh;
+        GUI.SetNextControlName("OGia");
+        string moi = GUI.TextField(new Rect(khung.x + 116, khung.y + 100, khung.width - 232, 56), chuoiGia, 8, oNhap);
+        if (moi != chuoiGia)
+        {
+            string so = "";
+            foreach (char c in moi) if (char.IsDigit(c)) so += c;
+            chuoiGia = so;
+            giaDangChinh = so.Length > 0 ? Mathf.Min(GiaToiDa, int.Parse(so)) : 0;
+        }
+        if (GUI.GetNameOfFocusedControl() != "OGia") GUI.FocusControl("OGia");
         if (oDangChinhGia != null)
         {
             int von = oDangChinhGia.GiaVonMoiMon;
@@ -1217,10 +1307,8 @@ public class QuanLyNgayMot : MonoBehaviour
             laiKieu.normal.textColor = lai > 0 ? KieuGiaoDien.MauXanh : KieuGiaoDien.MauDo;
             GUI.Label(new Rect(khung.x, khung.y + 160, khung.width, 28), "Giá vốn " + Tien(von) + "   |   Lãi mỗi món " + Tien(lai), laiKieu);
         }
-        float x = khung.x + 40f, y = khung.y + 222f;
-        x += KieuGiaoDien.VePhim(x, y, "↑ ↓", "± 1.000 đ");
-        x += KieuGiaoDien.VePhim(x, y, "Enter", "Lưu");
-        KieuGiaoDien.VePhim(x, y, "Esc", "Hủy");
+        if (GUI.Button(new Rect(khung.x + 40, khung.y + 212, 210, 56), "LƯU  [Enter]", KieuGiaoDien.NutChinh)) XacNhanGia();
+        if (GUI.Button(new Rect(khung.x + khung.width - 250, khung.y + 212, 210, 56), "HỦY  [Esc]", KieuGiaoDien.NutNguy)) HuyChinhGia();
     }
 
     // Phá sản giữa ngày (kẹt vốn): GDD yêu cầu màn hình Game Over ngay
@@ -1264,12 +1352,12 @@ public class QuanLyNgayMot : MonoBehaviour
 
         TrangThaiGame state = GameManager.Instance != null ? GameManager.Instance.TrangThai : TrangThaiGame.DaySummary;
         VeNenToi(.55f);
-        if (state == TrangThaiGame.Victory) VePhaoGiay();
+        if (state == TrangThaiGame.Victory || capVuaLen > 0) VePhaoGiay();
 
         float rong = 700f, cao = state == TrangThaiGame.DaySummary ? 650f : 710f;
         Rect khung = new Rect((KieuGiaoDien.Rong - rong) * .5f, (KieuGiaoDien.Cao - cao) * .5f, rong, cao);
         GUI.Box(khung, GUIContent.none, KieuGiaoDien.Panel);
-        GUI.Label(new Rect(khung.x, khung.y + 16, rong, 44), "TỔNG KẾT NGÀY " + ngayHienTai, KieuGiaoDien.TieuDe);
+        GUI.Label(new Rect(khung.x, khung.y + 16, rong, 44), "TỔNG KẾT NGÀY " + ngayHienTai + (capVuaLen > 0 ? "   •   LÊN CẤP " + capVuaLen + "!" : ""), KieuGiaoDien.TieuDe);
 
         float x = khung.x + 40f, w = rong - 80f, y = khung.y + 74f;
         DongTongKet(ref y, x, w, "Khách đã thanh toán", soKhachDaThanhToan + " / " + TongKhachMucTieu + "   (bỏ về: " + soKhachBoVe + ")", KieuGiaoDien.MauChu);
@@ -1314,7 +1402,7 @@ public class QuanLyNgayMot : MonoBehaviour
             GUIStyle vang = new GUIStyle(KieuGiaoDien.TieuDe);
             vang.normal.textColor = KieuGiaoDien.MauVang;
             GUI.Label(new Rect(x, nut.y - 50f, w, 44f), "CHÚC MỪNG: BẬC THẦY BÁN LẺ!", vang);
-            if (GUI.Button(nut, "TIẾP TỤC CHẾ ĐỘ VÔ TẬN", KieuGiaoDien.NutChinh))
+            if (GUI.Button(nut, "TIẾP TỤC CHẾ ĐỘ VÔ TẬN   [Enter]", KieuGiaoDien.NutChinh))
                 BatDauNgayTiepTheo(true);
         }
         else if (state == TrangThaiGame.GameOver)
@@ -1325,7 +1413,7 @@ public class QuanLyNgayMot : MonoBehaviour
             if (GUI.Button(nut, "CHƠI LẠI TỪ ĐẦU", KieuGiaoDien.NutNguy))
                 ChoiLaiTuDau();
         }
-        else if (GUI.Button(nut, "BẮT ĐẦU NGÀY " + (ngayHienTai + 1) + "  ▶", KieuGiaoDien.NutChinh))
+        else if (GUI.Button(nut, "BẮT ĐẦU NGÀY " + (ngayHienTai + 1) + "  ▶   [Enter]", KieuGiaoDien.NutChinh))
         {
             BatDauNgayTiepTheo(false);
         }

@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
   m_Name: PRD_SUSHI
   m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  productID: 
+  productName: 
+  category: 0
+  price: 0
+  icon: {fileID: 21300000, guid: 8079af7df53c0ba469b80432b51b29e8, type: 3}
+  productPrefab: {fileID: 0}
   maSanPham: PRD_SUSHI
   tenSanPham: Sushi
   nhom: 5
-  giaMoiThung: 240000
-  soLuongMoiThung: 3
+  giaMoiThung: 480000
+  soLuongMoiThung: 6
   giaBanLe: 130000
   capMoKhoa: 3
   model: {fileID: -6038265697769473929, guid: 090b7d2c520422c4c8a23a4c8a9cf5d9, type: 3}

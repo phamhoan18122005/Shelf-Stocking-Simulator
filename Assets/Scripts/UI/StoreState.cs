@@ -94,7 +94,7 @@ namespace SupermarketWorldUI
             foreach (MayTinhTuongTac.SanPham sanPham in mayTinh.DanhMuc)
             {
                 products.Add(new Product(sanPham.maSanPham, sanPham.ten,
-                    sanPham.giaMoiThung, sanPham.giaBanLe, sanPham.soLuongMoiThung, sanPham.model));
+                    sanPham.giaMoiThung, sanPham.giaBanLe, sanPham.soLuongMoiThung, sanPham.model) { icon = sanPham.icon });
             }
 
             CapNhatTuGameCu();

@@ -16,13 +16,15 @@ public class ItemPickUp : MonoBehaviour
     [SerializeField] private LayerMask lopHang;
 
     private GameObject vatDangCam;
+    private ThungHang thungDangCam;
+    // vị trí thùng tính theo camera, lệch phải để không che tâm ngắm; mở nắp thì nghiêng miệng thùng về phía người chơi
+    private static readonly Vector3 ViTriThungDong = new Vector3(0.3f, -0.42f, 1.15f);
+    private static readonly Vector3 ViTriThungMo = new Vector3(0.3f, -0.36f, 1.1f);
+    public bool DangCamVat => vatDangCam != null;
     private Rigidbody rigidbodyVat;
     private HieuUngChon vienDangChon;
     private float thoiGianDatLienTiep;
     private const float KhoangCachDatLienTiep = 0.16f;
-    private Texture2D promptBackground;
-    private GUIStyle promptBoxStyle;
-    private GUIStyle promptTextStyle;
 
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -35,7 +37,7 @@ public class ItemPickUp : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (MayTinhTuongTac.NguoiChoiDangMoMayTinh || QuanLyNgayMot.DangDinhChi) return;
+        if (MayTinhTuongTac.NguoiChoiDangMoMayTinh || QuanLyNgayMot.DangDinhChi || QuanLyKe.DangDiChuyenKe) return;
         if (Keyboard.current == null || Mouse.current == null) return;
 
         // Give the PC interaction priority over the existing F-to-stock action.
@@ -79,7 +81,8 @@ public class ItemPickUp : MonoBehaviour
     private void OnGUI()
     {
         if (MayTinhTuongTac.NguoiChoiDangMoMayTinh || QuanLyNgayMot.DangDinhChi) return;
-        TaoKieuGoiYNhanhNeuCan();
+        if (MenuGame.DangMo) return;
+        KieuGiaoDien.BatDauVe();
 
         if (vatDangCam == null)
         {
@@ -90,10 +93,7 @@ public class ItemPickUp : MonoBehaviour
         ThungHang thungHang = vatDangCam.GetComponent<ThungHang>();
         if (thungHang == null) return;
 
-        string goiY = thungHang.NapMo
-            ? "F  Xếp hàng lên kệ       •       E  Thả thùng"
-            : "F  Mở nắp thùng       •       E  Thả thùng";
-        VeBangGoiY(goiY, 58f);
+        KieuGiaoDien.VeDongPhim("F", thungHang.NapMo ? "Xếp hàng lên kệ" : "Mở nắp thùng", "E", "Thả thùng");
     }
 
     private void VeGoiYNhatThung()
@@ -104,43 +104,7 @@ public class ItemPickUp : MonoBehaviour
 
         ThungHang box = hit.collider.GetComponentInParent<ThungHang>();
         if (box == null || box.SoLuongConLai <= 0) return;
-        VeBangGoiY("E  Nhặt thùng hàng  •  " + box.name, 58f);
-    }
-
-    private void VeBangGoiY(string message, float height)
-    {
-        float width = Mathf.Min(720f, Screen.width - 40f);
-        Rect rect = new Rect((Screen.width - width) * .5f, Screen.height * .82f, width, height);
-        GUI.Box(rect, GUIContent.none, promptBoxStyle);
-        GUI.Label(new Rect(rect.x + 14f, rect.y + 5f, rect.width - 28f, rect.height - 10f), message, promptTextStyle);
-    }
-
-    private void TaoKieuGoiYNhanhNeuCan()
-    {
-        if (promptBoxStyle != null) return;
-        promptBackground = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-        promptBackground.SetPixel(0, 0, new Color32(12, 24, 36, 235));
-        promptBackground.Apply();
-        GUIStyleState boxState = new GUIStyleState { background = promptBackground };
-        promptBoxStyle = new GUIStyle(GUI.skin.box)
-        {
-            normal = boxState,
-            border = new RectOffset(12, 12, 12, 12),
-            padding = new RectOffset(10, 10, 6, 6)
-        };
-        promptTextStyle = new GUIStyle(GUI.skin.label)
-        {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
-            fontSize = 21,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter,
-            normal = { textColor = new Color32(242, 248, 252, 255) }
-        };
-    }
-
-    private void OnDestroy()
-    {
-        if (promptBackground != null) Destroy(promptBackground);
+        KieuGiaoDien.VeDongPhim("E", "Nhặt thùng " + box.name);
     }
 
     private void NhatVat()
@@ -155,6 +119,7 @@ public class ItemPickUp : MonoBehaviour
         GameObject vat = diemTrung.collider.attachedArticulationBody != null ? diemTrung.collider.attachedArticulationBody.gameObject : diemTrung.collider.gameObject;
 
         vatDangCam = vat;
+        thungDangCam = vat.GetComponent<ThungHang>();
         rigidbodyVat = vat.GetComponent<Rigidbody>();
 
         if (rigidbodyVat != null) rigidbodyVat.isKinematic = true;
@@ -207,9 +172,22 @@ public class ItemPickUp : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        if (thungDangCam == null || vatDangCam == null || vatDangCam.transform.parent != viTriCam) return;
+        bool mo = thungDangCam.NapMo;
+        Transform t = vatDangCam.transform;
+        float k = 1f - Mathf.Exp(-12f * Time.deltaTime);
+        Vector3 dich = viTriCam.InverseTransformPoint(camNhin.TransformPoint(mo ? ViTriThungMo : ViTriThungDong));
+        Quaternion goc = Quaternion.Inverse(viTriCam.rotation) * camNhin.rotation * Quaternion.Euler(mo ? -60f : -10f, 0f, 0f);
+        t.localPosition = Vector3.Lerp(t.localPosition, dich, k);
+        t.localRotation = Quaternion.Slerp(t.localRotation, goc, k);
+    }
+
     private void QuenVat()
     {
         vatDangCam = null;
+        thungDangCam = null;
         rigidbodyVat = null;
     }
 
@@ -280,10 +258,11 @@ public class ItemPickUp : MonoBehaviour
         if (Physics.Raycast(camNhin.position, camNhin.forward, out RaycastHit hit, khoangCachNhat + 1f, lopODat, QueryTriggerInteraction.Collide))
         {
             ODatHang o = hit.collider.GetComponent<ODatHang>();
-            if (o != null && o.DaKhoa)
-                return "Kệ này chưa mua. Mua thêm kệ ở máy tính (" + QuanLyKe.Instance.GiaMoiKe.ToString("N0") + " đ/kệ).";
             if (o != null && !string.IsNullOrEmpty(o.MaSanPham) && o.MaSanPham != maSanPham)
                 return "Ô này đang bày loại hàng khác. Mỗi ô chỉ chứa một loại sản phẩm.";
+            if (o != null && !ODatHang.HopLoai(maSanPham, o.TuLanh))
+                return o.TuLanh ? "Mặt hàng này chỉ bày trên kệ thường, không để trong tủ lạnh."
+                    : "Mặt hàng này cần bảo quản lạnh: hãy xếp vào tủ mát hoặc tủ đông.";
             if (o != null && o.DaDay) return "Ô kệ đã đầy.";
         }
         return "Không có ô trống phù hợp gần chỗ bạn nhìn. Hãy lại gần kệ hơn.";
@@ -301,6 +280,7 @@ public class ItemPickUp : MonoBehaviour
             ODatHang o = c.GetComponent<ODatHang>();
             if (o == null || o.DaDay) continue;
             if (!string.IsNullOrEmpty(o.MaSanPham) && o.MaSanPham != maSanPham) continue;
+            if (maSanPham != null && !ODatHang.HopLoai(maSanPham, o.TuLanh)) continue;
 
             float goc = Vector3.Angle(camNhin.forward, c.bounds.center - camNhin.position);
             if (goc < gocTotNhat)

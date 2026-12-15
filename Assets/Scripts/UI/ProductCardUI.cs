@@ -17,7 +17,7 @@ namespace SupermarketWorldUI
             index = productIndex;
             Product product = StoreState.Instance.products[index];
             nameText.text = TenTiengViet(product.name);
-            priceText.text = product.price.ToString("N0") + " đ / thùng";
+            priceText.text = product.price.ToString("N0") + " đ / thùng " + product.soLuongMoiThung + " món";
             stockText.text = "Tồn kho: " + product.quantity;
 
             if (productImage)

@@ -20,6 +20,7 @@ public class MayTinhTuongTac : MonoBehaviour
         public int giaBanLe;
         public int soLuongMoiThung = 8;
         public GameObject model;
+        public Sprite icon;
     }
 
     [Header("Tương tác")]
@@ -49,6 +50,8 @@ public class MayTinhTuongTac : MonoBehaviour
     private bool dangMoGiaoDien;
     private StoreUI giaoDienMoi;
     private Text chuNutMuaKe;
+    private GameObject bangMuaKe;
+    private readonly List<Text> chuLoaiKe = new List<Text>();
 
     public static MayTinhTuongTac Instance { get; private set; }
     public IReadOnlyList<SanPham> DanhMuc => danhMuc;
@@ -90,7 +93,8 @@ public class MayTinhTuongTac : MonoBehaviour
                     giaMoiThung = product.GiaMoiThung,
                     giaBanLe = product.GiaBanLe,
                     soLuongMoiThung = product.SoLuongMoiThung,
-                    model = product.Model
+                    model = product.Model,
+                    icon = product.icon
                 });
             }
             return;
@@ -129,13 +133,9 @@ public class MayTinhTuongTac : MonoBehaviour
             || !DangNhinMayTinh(cameraNhin, khoangCachTuongTac, lopMayTinh))
             return;
 
-        GUI.skin.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        GUIStyle phongCach = new GUIStyle(GUI.skin.label);
-        phongCach.alignment = TextAnchor.MiddleCenter;
-        phongCach.fontSize = 24;
-        phongCach.normal.textColor = Color.white;
-        GUI.Label(new Rect(Screen.width * .35f, Screen.height * .82f, Screen.width * .3f, 48),
-            "[F]  Sử dụng máy tính", phongCach);
+        if (QuanLyKe.DangDiChuyenKe) return;
+        KieuGiaoDien.BatDauVe();
+        KieuGiaoDien.VeDongPhim("F", "Sử dụng máy tính");
     }
 
     /// <summary>Used by ItemPickUp so F opens the PC instead of placing a product.</summary>
@@ -188,6 +188,7 @@ public class MayTinhTuongTac : MonoBehaviour
         Cursor.visible = true;
         if (dieuKhienNguoiChoi != null) dieuKhienNguoiChoi.SetInputEnabled(false);
         CapNhatGiaoDien();
+        if (bangMuaKe != null) bangMuaKe.SetActive(false);
         CapNhatNutMuaKe();
     }
 
@@ -240,11 +241,8 @@ public class MayTinhTuongTac : MonoBehaviour
                     RectTransform soDuRect = giaoDienMoi.balanceText.rectTransform;
                     soDuRect.anchorMax = new Vector2(.89f, soDuRect.anchorMax.y);
                 }
-                AddButton(giaoDien.transform, "×", new Vector2(.92f, .89f), new Vector2(.98f, .98f),
-                    new Color32(71, 87, 101, 255), DongGiaoDien);
-                chuNutMuaKe = AddButton(giaoDien.transform, "", new Vector2(.70f, .015f), new Vector2(.98f, .075f),
-                    new Color32(196, 120, 40, 255), MuaKe);
-                CapNhatNutMuaKe();
+                AddButton(giaoDien.transform, "×", new Vector2(.955f, .93f), new Vector2(.99f, .99f),
+                    new Color32(205, 60, 60, 255), DongGiaoDien).fontSize = 36;
             }
             giaoDien.SetActive(false);
             return;
@@ -274,8 +272,6 @@ public class MayTinhTuongTac : MonoBehaviour
         Image thanhDau = CreatePanel(cuaSo.transform, "Top Bar", new Vector2(0, .89f), new Vector2(1, 1), new Color32(28, 43, 57, 255));
         AddText(thanhDau.transform, "MÁY TÍNH  /  ĐẶT HÀNG", 30, TextAnchor.MiddleLeft, new Vector2(.04f, 0), new Vector2(.72f, 1), Color.white);
         AddButton(thanhDau.transform, "ĐÓNG  [ESC]", new Vector2(.82f, .18f), new Vector2(.97f, .82f), new Color32(71, 87, 101, 255), DongGiaoDien);
-        chuNutMuaKe = AddButton(thanhDau.transform, "", new Vector2(.52f, .18f), new Vector2(.80f, .82f), new Color32(196, 120, 40, 255), MuaKe);
-        CapNhatNutMuaKe();
 
         Image bangSanPham = CreatePanel(cuaSo.transform, "Products", new Vector2(.035f, .13f), new Vector2(.65f, .86f), Color.white);
         AddText(bangSanPham.transform, "DANH MỤC HÀNG HÓA", 22, TextAnchor.MiddleLeft, new Vector2(.04f, .86f), new Vector2(.96f, .99f), new Color32(28, 43, 57, 255));
@@ -299,19 +295,44 @@ public class MayTinhTuongTac : MonoBehaviour
         AddButton(khungGioHang.transform, "THANH TOÁN & GIAO HÀNG", new Vector2(.06f, .06f), new Vector2(.94f, .18f), new Color32(34, 145, 96, 255), ThanhToan);
 
         chuThongBao = AddText(cuaSo.transform, "", 18, TextAnchor.MiddleLeft, new Vector2(.04f, .015f), new Vector2(.96f, .105f), new Color32(176, 62, 52, 255));
+        TaoNutMuaKe(cuaSo.transform, new Vector2(.50f, .905f), new Vector2(.80f, .985f), .06f); // tạo cuối để bảng chọn nằm trên cùng
     }
 
-    // GDD 6.1: mua thêm kệ 4 ngăn
-    private void MuaKe()
+    // Nút cam mở bảng chọn loại kệ/tủ; mỗi dòng một loại trong QuanLyKe.CacLoai
+    private void TaoNutMuaKe(Transform cha, Vector2 neoMin, Vector2 neoMax, float caoDong)
     {
-        if (QuanLyKe.Instance == null) return;
-        QuanLyKe.Instance.MuaKe(out string ketQua);
+        chuNutMuaKe = AddButton(cha, "", neoMin, neoMax, new Color32(196, 120, 40, 255), () => bangMuaKe.SetActive(!bangMuaKe.activeSelf));
+        int n = QuanLyKe.CacLoai.Length;
+        bangMuaKe = CreatePanel(cha, "Bang Mua Ke", new Vector2(neoMin.x, neoMin.y - n * caoDong - .01f), new Vector2(neoMax.x, neoMin.y),
+            new Color32(28, 43, 57, 245)).gameObject;
+        chuLoaiKe.Clear();
+        for (int i = 0; i < n; i++)
+        {
+            string ma = QuanLyKe.CacLoai[i].Ma;
+            float tren = 1f - (float)i / n, duoi = 1f - (float)(i + 1) / n;
+            chuLoaiKe.Add(AddButton(bangMuaKe.transform, "", new Vector2(.03f, duoi + .012f), new Vector2(.97f, tren - .012f),
+                new Color32(55, 130, 184, 255), () => MuaKe(ma)));
+        }
+        bangMuaKe.SetActive(false);
+        CapNhatNutMuaKe();
+    }
+
+    // GDD 6.1: mua thêm kệ / tủ; trả về thông báo cho màn hình máy tính
+    public string MuaKe(string ma)
+    {
+        if (QuanLyKe.Instance == null) return "";
+        if (QuanLyKe.Instance.MuaKe(ma, out string ketQua))
+        {
+            DongGiaoDien(); // kệ mới đang ở trên tay người chơi, cần đóng máy tính để chọn chỗ đặt
+            return ketQua;
+        }
         if (chuThongBao != null) chuThongBao.text = ketQua;
         if (giaoDienMoi != null && giaoDienMoi.statusText != null) giaoDienMoi.statusText.text = ketQua;
         soDu = QuanLyNgayMot.Instance.SoDu;
         if (giaoDienMoi != null) giaoDienMoi.Refresh();
         CapNhatGiaoDien();
         CapNhatNutMuaKe();
+        return ketQua;
     }
 
     private void CapNhatNutMuaKe()
@@ -319,8 +340,16 @@ public class MayTinhTuongTac : MonoBehaviour
         QuanLyKe ke = QuanLyKe.Instance;
         if (chuNutMuaKe == null || ke == null) return;
         chuNutMuaKe.text = ke.DaMoHet
-            ? "ĐÃ ĐỦ " + ke.SoKeToiDa + " KỆ"
-            : "MUA THÊM KỆ 4 NGĂN  " + Tien(ke.GiaMoiKe) + "   (" + ke.SoKeDaMo + "/" + ke.SoKeToiDa + ")";
+            ? "ĐÃ ĐỦ " + ke.SoKeToiDa + " KỆ / TỦ"
+            : "MUA KỆ / TỦ  (" + ke.SoKeDaMo + "/" + ke.SoKeToiDa + ")";
+        int cap = QuanLyNgayMot.Instance != null ? QuanLyNgayMot.Instance.CapCuaHang : 1;
+        for (int i = 0; i < chuLoaiKe.Count; i++)
+        {
+            QuanLyKe.LoaiKe l = QuanLyKe.CacLoai[i];
+            bool khoa = cap < l.Cap;
+            chuLoaiKe[i].text = l.Ten + "   •   " + (khoa ? "KHÓA - MỞ Ở CẤP " + l.Cap : Tien(l.Gia));
+            chuLoaiKe[i].transform.parent.GetComponent<Image>().color = khoa ? new Color32(96, 106, 116, 255) : new Color32(55, 130, 184, 255);
+        }
     }
 
     private void ThayDoiSoLuong(int chiSo, int chenhLech)
@@ -417,7 +446,7 @@ public class MayTinhTuongTac : MonoBehaviour
         RectTransform khung = doiTuong.GetComponent<RectTransform>();
         khung.anchorMin = neoMin; khung.anchorMax = neoMax; khung.offsetMin = Vector2.zero; khung.offsetMax = Vector2.zero;
         Text chu = doiTuong.GetComponent<Text>();
-        chu.text = noiDung; chu.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); chu.fontSize = coChu;
+        chu.text = noiDung; chu.font = KieuGiaoDien.Font; chu.fontSize = coChu;
         chu.alignment = canLe; chu.color = mau; chu.horizontalOverflow = HorizontalWrapMode.Wrap; chu.verticalOverflow = VerticalWrapMode.Truncate;
         return chu;
     }

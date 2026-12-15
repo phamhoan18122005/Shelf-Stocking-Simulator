@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
   m_Name: PRD_BEEF
   m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  productID: 
+  productName: 
+  category: 0
+  price: 0
+  icon: {fileID: 21300000, guid: 5ccf4241ab75e8545a912c426f459430, type: 3}
+  productPrefab: {fileID: 0}
   maSanPham: PRD_BEEF
   tenSanPham: "Th\u1ECBt b\xF2"
   nhom: 6
-  giaMoiThung: 450000
-  soLuongMoiThung: 3
+  giaMoiThung: 900000
+  soLuongMoiThung: 6
   giaBanLe: 230000
   capMoKhoa: 3
   model: {fileID: 8878453025973910045, guid: 1b693baba880e0a40b8bfc69fcecd349, type: 3}

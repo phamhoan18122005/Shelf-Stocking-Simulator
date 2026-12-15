@@ -11,6 +11,9 @@ public class FirstPersonController : MonoBehaviour
     [SerializeField] private float tocDoDi = 4f;
     [SerializeField] private float tocDoChay = 7f;
     [SerializeField] private float trongLuc = -20f;
+    // Vùng được đi lại (cửa hàng + vỉa hè trước/cạnh cửa); nhà phố xung quanh không có va chạm nên chặn ở đây
+    [SerializeField] private Vector2 gioiHanX = new Vector2(-13.5f, 15.5f);
+    [SerializeField] private Vector2 gioiHanZ = new Vector2(-15.5f, 4.2f);
 
 
     [Header("Camera")]
@@ -123,6 +126,12 @@ public class FirstPersonController : MonoBehaviour
         }
         vanTocDoi += trongLuc * Time.deltaTime;
         huongDi.y = vanTocDoi;
+        if (Time.deltaTime > 0f)
+        {
+            Vector3 viTri = transform.position;
+            huongDi.x = (Mathf.Clamp(viTri.x + huongDi.x * Time.deltaTime, gioiHanX.x, gioiHanX.y) - viTri.x) / Time.deltaTime;
+            huongDi.z = (Mathf.Clamp(viTri.z + huongDi.z * Time.deltaTime, gioiHanZ.x, gioiHanZ.y) - viTri.z) / Time.deltaTime;
+        }
         if (dangDiQuaCua)
         {
             // The imported facade has a collider that spans the doorway. Move the

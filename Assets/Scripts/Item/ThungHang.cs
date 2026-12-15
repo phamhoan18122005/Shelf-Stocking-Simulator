@@ -109,12 +109,14 @@ public class ThungHang : MonoBehaviour
     private void TaoHinhHangTrongThung()
     {
         XoaHinhHangTrongThung();
-        int soHang = Mathf.Min(soLuongConLai, 8);
+        int soHang = Mathf.Min(soLuongConLai, 12); // thùng lớn nhất 12 món
+        int soCot = soHang > 8 ? 3 : 2;
         for (int i = 0; i < soHang; i++)
         {
-            int cot = i % 2;
-            int hang = i / 2;
-            Vector3 viTriTrongThung = new Vector3(cot == 0 ? -.2f : .2f, -.2f, -.27f + hang * .18f);
+            int cot = i % soCot;
+            int hang = i / soCot;
+            float x = soCot == 2 ? (cot == 0 ? -.2f : .2f) : (cot - 1) * .2f;
+            Vector3 viTriTrongThung = new Vector3(x, -.2f, -.27f + hang * .18f);
             GameObject mon = TaoSanPhamTuModel(viTriTrongThung, .11f);
             if (mon == null) continue;
             DatLayerDeTuongTac(mon, 0);

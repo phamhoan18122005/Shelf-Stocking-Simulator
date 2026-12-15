@@ -14,12 +14,39 @@ namespace SupermarketWorldUI {
   readonly Dictionary<int,int> cart=new Dictionary<int,int>();
   readonly List<ProductCardUI> cards=new List<ProductCardUI>();
   float headerRefreshTimer;
-  void Start(){ApplyVietnameseUI();BindButton("MarketPage/CartPanel/Order",Order);BindButton("TaxPage/PayTax",PayTax);BindButton("MarketTab",ShowMarket);BindButton("TaxTab",ShowTax);BindButton("CheckoutPage/CartPanel/PayCash",CheckoutCash);BindButton("CheckoutPage/CartPanel/PayCard",CheckoutCard);if(searchField)searchField.onValueChanged.AddListener(_=>BuildProducts());Refresh();}
-  void ApplyVietnameseUI(){Font font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");foreach(Text label in GetComponentsInChildren<Text>(true)){if(font!=null)label.font=font;switch(label.text){case "SUPERMARKET / MANAGEMENT":label.text="SIÊU THỊ / QUẢN LÝ";break;case "CHECKOUT / POS TERMINAL":label.text="QUẦY THANH TOÁN";break;case "BUSINESS TAX":label.text="THUẾ KINH DOANH";break;case "MARKET":label.text="ĐẶT HÀNG";break;case "TAX":label.text="THUẾ";break;case "PLACE ORDER":label.text="XÁC NHẬN ĐẶT HÀNG";break;case "PAY TAX":label.text="NỘP THUẾ";break;case "PAY CASH":label.text="THANH TOÁN TIỀN MẶT";break;case "PAY CARD":label.text="THANH TOÁN THẺ";break;case "Search products...":label.text="Tìm sản phẩm...";break;case "Cash received":label.text="Tiền khách đưa";break;case "Ready":label.text="Sẵn sàng";break;case "Select items to scan":label.text="Chọn hàng để thanh toán";break;}}}
+  void Start(){ApplyVietnameseUI();BindButton("MarketPage/CartPanel/Order",Order);BindButton("TaxPage/PayTax",PayTax);BindButton("MarketTab",ShowMarket);BindButton("TaxTab",ShowTax);BindButton("FurnitureTab",ShowFurniture);furniturePanel=transform.Find("FurniturePage")?.gameObject;ShowPage(marketPanel,"MarketTab");BindButton("CheckoutPage/CartPanel/PayCash",CheckoutCash);BindButton("CheckoutPage/CartPanel/PayCard",CheckoutCard);if(searchField)searchField.onValueChanged.AddListener(_=>BuildProducts());Refresh();}
+  void ApplyVietnameseUI(){Font font=KieuGiaoDien.Font;foreach(Text label in GetComponentsInChildren<Text>(true)){if(font!=null)label.font=font;switch(label.text){case "SUPERMARKET / MANAGEMENT":label.text="SIÊU THỊ / QUẢN LÝ";break;case "CHECKOUT / POS TERMINAL":label.text="QUẦY THANH TOÁN";break;case "BUSINESS TAX":label.text="THUẾ KINH DOANH";break;case "MARKET":label.text="ĐẶT HÀNG";break;case "TAX":label.text="THUẾ";break;case "PLACE ORDER":label.text="XÁC NHẬN ĐẶT HÀNG";break;case "PAY TAX":label.text="NỘP THUẾ";break;case "PAY CASH":label.text="THANH TOÁN TIỀN MẶT";break;case "PAY CARD":label.text="THANH TOÁN THẺ";break;case "Search products...":label.text="Tìm sản phẩm...";break;case "Cash received":label.text="Tiền khách đưa";break;case "Ready":label.text="Sẵn sàng";break;case "Select items to scan":label.text="Chọn hàng để thanh toán";break;}}}
   void BindButton(string path,UnityAction action){Transform target=transform.Find(path);if(!target)return;Button button=target.GetComponent<Button>();if(!button)return;button.onClick.RemoveAllListeners();button.onClick.AddListener(action);}
   void Update(){headerRefreshTimer+=Time.unscaledDeltaTime;if(headerRefreshTimer<.5f)return;headerRefreshTimer=0;if(StoreState.Instance!=null&&StoreState.Instance.DangKetNoiGameCu)StoreState.Instance.CapNhatTuGameCu();UpdateHeader();foreach(var card in cards)if(card)card.UpdateQuantity();}
-  public void ShowMarket(){if(marketPanel)marketPanel.SetActive(true);if(taxPanel)taxPanel.SetActive(false);Refresh();}
-  public void ShowTax(){if(marketPanel)marketPanel.SetActive(false);if(taxPanel)taxPanel.SetActive(true);Refresh();}
+  GameObject furniturePanel;
+  readonly List<GameObject> furnitureCards=new List<GameObject>();
+  public void ShowMarket(){ShowPage(marketPanel,"MarketTab");Refresh();}
+  public void ShowTax(){ShowPage(taxPanel,"TaxTab");Refresh();}
+  public void ShowFurniture(){ShowPage(furniturePanel,"FurnitureTab");Refresh();BuildFurniture();}
+  void ShowPage(GameObject page,string tab){
+   if(marketPanel)marketPanel.SetActive(page==marketPanel);if(taxPanel)taxPanel.SetActive(page==taxPanel);if(furniturePanel)furniturePanel.SetActive(page==furniturePanel);
+   foreach(string t in new[]{"MarketTab","FurnitureTab","TaxTab"}){Transform b=transform.Find(t);if(b&&b.GetComponent<Image>())b.GetComponent<Image>().color=t==tab?new Color32(255,255,255,255):new Color32(28,86,170,255);Text c=b?b.GetComponentInChildren<Text>():null;if(c)c.color=t==tab?new Color32(28,86,170,255):Color.white;}
+  }
+  // tab NỘI THẤT: thẻ dùng chung mẫu thẻ hàng hóa, nút + thành nút MUA
+  public void BuildFurniture(){
+   Transform list=furniturePanel?furniturePanel.transform.Find("FurnitureArea/Viewport/Content"):null;
+   if(!list||!productCardTemplate||QuanLyKe.Instance==null)return;
+   foreach(var c in furnitureCards)if(c)Destroy(c);furnitureCards.Clear();
+   int cap=QuanLyNgayMot.Instance!=null?QuanLyNgayMot.Instance.CapCuaHang:1;
+   foreach(QuanLyKe.LoaiKe l in QuanLyKe.CacLoai){
+    var card=Instantiate(productCardTemplate,list);card.gameObject.SetActive(true);card.gameObject.name="Ke_"+l.Ma;furnitureCards.Add(card.gameObject);
+    bool khoa=cap<l.Cap,het=QuanLyKe.Instance.DaMoHet;
+    card.nameText.text=l.Ten;card.priceText.text=Money(l.Gia);
+    card.stockText.text=khoa?"Mở khóa ở cấp "+l.Cap:"Đã đặt "+QuanLyKe.Instance.SoKeDaMo+"/"+QuanLyKe.Instance.SoKeToiDa+" kệ";
+    if(card.productImage){card.productImage.sprite=Resources.Load<Sprite>("Icons/KE_"+l.Ma);card.productImage.enabled=card.productImage.sprite!=null;card.productImage.color=khoa?new Color(1,1,1,.35f):Color.white;}
+    card.minusButton.gameObject.SetActive(false);card.quantityText.gameObject.SetActive(false);
+    var rt=(RectTransform)card.plusButton.transform;rt.anchorMin=new Vector2(.06f,rt.anchorMin.y);rt.anchorMax=new Vector2(.94f,rt.anchorMax.y);
+    card.plusButton.GetComponentInChildren<Text>().text=khoa?"KHÓA":het?"ĐÃ ĐỦ KỆ":"MUA";
+    card.plusButton.interactable=!khoa&&!het;
+    string ma=l.Ma;card.plusButton.onClick.RemoveAllListeners();card.plusButton.onClick.AddListener(()=>{if(MayTinhTuongTac.Instance!=null)Status(MayTinhTuongTac.Instance.MuaKe(ma));});
+    Destroy(card);
+   }
+  }
   public int GetQuantity(int i){int q;return cart.TryGetValue(i,out q)?q:0;}
   public void ChangeQuantity(int i,int delta){
    var s=StoreState.Instance;if(s==null||i<0||i>=s.products.Count)return;

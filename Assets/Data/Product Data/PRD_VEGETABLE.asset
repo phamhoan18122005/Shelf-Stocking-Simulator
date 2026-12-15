@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
   m_Name: PRD_VEGETABLE
   m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  productID: 
+  productName: 
+  category: 0
+  price: 0
+  icon: {fileID: 21300000, guid: 6a52f7dd5c0691b48baee5bb68337e9f, type: 3}
+  productPrefab: {fileID: 0}
   maSanPham: PRD_VEGETABLE
   tenSanPham: Rau
   nhom: 4
-  giaMoiThung: 60000
-  soLuongMoiThung: 3
+  giaMoiThung: 240000
+  soLuongMoiThung: 12
   giaBanLe: 35000
   capMoKhoa: 2
   model: {fileID: -601574140691194781, guid: 342b7bf56fab8ad438533d038398f259, type: 3}

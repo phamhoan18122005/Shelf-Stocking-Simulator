@@ -15,6 +15,13 @@ public class OKeLuu
 }
 
 [Serializable]
+public class KeLuu
+{
+    public float x, y, z, goc; // vị trí và góc xoay kệ người chơi đã đặt
+    public string loai;        // tên prefab trong Resources/ShelfStocking; trống = KeNho (file lưu cũ)
+}
+
+[Serializable]
 public class ThungLuu
 {
     public string ma;
@@ -44,7 +51,10 @@ public class SaveData
     public int storeLevel = 1;
     public bool hasDebtWarning;
     public bool endless;
-    public int soKe; // 0 = file lưu cũ, coi như 2 kệ ban đầu
+    public int soKe;
+    public List<KeLuu> cacKe = new List<KeLuu>(); // rỗng = file lưu cũ, giữ kệ ban đầu
+    public bool coQuay;                    // false = file lưu cũ, quầy thu ngân ở chỗ gốc
+    public KeLuu quay = new KeLuu();
     public List<OKeLuu> slots = new List<OKeLuu>();
     public List<ThungLuu> boxes = new List<ThungLuu>();
     public List<GiaLuu> prices = new List<GiaLuu>();

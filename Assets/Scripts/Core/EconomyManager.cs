@@ -20,6 +20,14 @@ public class EconomyManager : MonoBehaviour
 
     [SerializeField] private long tienKhoiDau = 1000000;
 
+    // shortcut: chế độ test để lên cấp nhanh (mốc thấp, vốn nhiều); đặt false trước khi nộp bài / quay video
+    public static readonly bool CheDoTest = true;
+    public static long MocCap2 => CheDoTest ? 50000 : 800000;
+    public static long MocCap3 => CheDoTest ? 150000 : 3500000;
+    public static long TienThang => CheDoTest ? 4000000 : 7000000;
+    public static long TienDau(long goc) => CheDoTest ? 3000000 : goc;
+    public static float TocDoNgay => CheDoTest ? 4f : 1f; // 1 ngày = 480 s / tốc độ (test: 2 phút)
+
     private readonly List<GiaoDich> lichSu = new List<GiaoDich>();
     private long totalLifetimeRevenue;
     private int storeLevel = 1;
@@ -63,7 +71,7 @@ public class EconomyManager : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        SoDu = tienKhoiDau;
+        SoDu = TienDau(tienKhoiDau);
     }
 
     private void Start() => OnSoDuDoi?.Invoke(SoDu);
@@ -128,8 +136,8 @@ public class EconomyManager : MonoBehaviour
 
     public void XetKetQuaNgay()
     {
-        storeLevel = totalLifetimeRevenue >= 3500000 ? 3 :
-                     totalLifetimeRevenue >= 800000 ? 2 : 1;
+        storeLevel = totalLifetimeRevenue >= MocCap3 ? 3 :
+                     totalLifetimeRevenue >= MocCap2 ? 2 : 1;
 
         if (HeThongDatHang.Instance != null)
             HeThongDatHang.Instance.CapCuaHang = storeLevel;
@@ -150,7 +158,7 @@ public class EconomyManager : MonoBehaviour
         else
         {
             hasDebtWarning = false;
-            if (!EndlessMode && storeLevel >= 3 && SoDu >= 7000000 && GameManager.Instance != null)
+            if (!EndlessMode && storeLevel >= 3 && SoDu >= TienThang && GameManager.Instance != null)
                 GameManager.Instance.DatTrangThai(TrangThaiGame.Victory);
         }
     }

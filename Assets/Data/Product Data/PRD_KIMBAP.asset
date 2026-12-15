@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
   m_Name: PRD_KIMBAP
   m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  productID: 
+  productName: 
+  category: 0
+  price: 0
+  icon: {fileID: 21300000, guid: 00aad6cef7fd51942838d8d0d472701e, type: 3}
+  productPrefab: {fileID: 0}
   maSanPham: PRD_KIMBAP
   tenSanPham: Kimpab
   nhom: 5
-  giaMoiThung: 135000
-  soLuongMoiThung: 3
+  giaMoiThung: 270000
+  soLuongMoiThung: 6
   giaBanLe: 75000
   capMoKhoa: 3
   model: {fileID: -9177213048862972861, guid: 66537bc2411c81345b7b79355b20acd0, type: 3}

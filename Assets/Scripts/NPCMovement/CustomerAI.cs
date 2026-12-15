@@ -605,6 +605,7 @@ public class CustomerAI : MonoBehaviour
 
         agent.updateRotation = true;
         agent.isStopped = false;
+        if (uuTienGoc >= 0) agent.avoidancePriority = uuTienGoc;
 
         if (!agent.SetPath(path))
         {
@@ -679,6 +680,9 @@ public class CustomerAI : MonoBehaviour
         }
     }
 
+    // khách đứng yên được ưu tiên cao nhất: khách đang đi phải tránh, không đẩy khách đứng lệch chỗ
+    private int uuTienGoc = -1;
+
     private void StopAgent()
     {
         if (agent != null &&
@@ -686,6 +690,8 @@ public class CustomerAI : MonoBehaviour
         {
             agent.isStopped = true;
             agent.ResetPath();
+            if (uuTienGoc < 0) uuTienGoc = agent.avoidancePriority;
+            agent.avoidancePriority = 0;
         }
     }
 
@@ -1273,20 +1279,54 @@ public class CustomerAI : MonoBehaviour
         MoveToPosition(exitPoint.transform.position, exitPoint.name, CustomerState.Moving);
     }
 
+    // Hàng khách bỏ lại được trả thẳng về kệ (ô cùng loại trước, rồi ô trống hợp loại);
+    // chỉ phần kệ không còn chỗ mới để thành thùng ở quầy cho người chơi mang đi xếp.
     private void DeLaiGioHang()
     {
         Transform ban = checkoutPoint.lookPoint != null ? checkoutPoint.lookPoint : checkoutPoint.transform;
+        int soThung = 0;
         for (int i = 0; i < hangDaLay.Count; i++)
         {
             HangTrongGio h = hangDaLay[i];
+            h.soLuong = TraVeKe(h);
+            if (h.soLuong <= 0) continue;
+            int thuTu = soThung++;
             GameObject thung = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            thung.transform.position = ban.position + Vector3.up * (0.5f + i * 0.35f);
+            thung.transform.position = ban.position + Vector3.up * (0.5f + thuTu * 0.35f);
             thung.transform.localScale = new Vector3(.4f, .32f, .32f);
             thung.layer = Mathf.Max(0, LayerMask.NameToLayer("TuongTac"));
             thung.AddComponent<Rigidbody>();
             thung.AddComponent<ThungHang>().CaiDat(h.ma, h.ten, h.giaVon, h.giaBan, h.soLuong);
         }
         hangDaLay.Clear();
+    }
+
+    private static int TraVeKe(HangTrongGio h)
+    {
+        int con = h.soLuong;
+        ODatHang[] cacO = FindObjectsByType<ODatHang>(); // chỉ chạy lúc khách bỏ về
+        for (int luot = 0; luot < 2 && con > 0; luot++)
+            foreach (ODatHang o in cacO)
+            {
+                if (con <= 0) break;
+                if (o.DaDay || !ODatHang.HopLoai(h.ma, o.TuLanh)) continue;
+                bool cungLoai = o.MaSanPham == h.ma;
+                if (luot == 0 ? !cungLoai : !string.IsNullOrEmpty(o.MaSanPham)) continue;
+
+                GameObject goTam = new GameObject("TraHang");
+                goTam.transform.position = Vector3.down * 50f; // thùng tạm dưới sàn, không va chạm vật trong tiệm
+                ThungHang tam = goTam.AddComponent<ThungHang>();
+                tam.CaiDat(h.ma, h.ten, h.giaVon, h.giaBan, con);
+                tam.MoNap();
+                GameObject mon;
+                while (con > 0 && !o.DaDay && (mon = tam.LayMotMon()) != null)
+                {
+                    if (!o.DatVat(mon)) { Destroy(mon); break; }
+                    con--;
+                }
+                Destroy(tam.gameObject);
+            }
+        return con;
     }
 
     private void HienBieuCam(string chu, Color mau)
@@ -1351,7 +1391,7 @@ public class CustomerAI : MonoBehaviour
     private static GUIStyle kieuBieuCam;
     private static GUIStyle KieuBieuCam => kieuBieuCam ??= new GUIStyle(GUI.skin.label)
     {
-        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+        font = KieuGiaoDien.Font,
         fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
         normal = { textColor = Color.white }
     };

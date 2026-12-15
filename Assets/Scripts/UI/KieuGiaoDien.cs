@@ -6,10 +6,10 @@ using UnityEngine;
 /// </summary>
 public static class KieuGiaoDien
 {
-    public static readonly Color MauNen = new Color32(14, 25, 38, 235);
-    public static readonly Color MauThe = new Color32(28, 46, 64, 255);
-    public static readonly Color MauNhan = new Color32(72, 201, 190, 255);
-    public static readonly Color MauVang = new Color32(255, 214, 102, 255);
+    public static readonly Color MauNen = new Color32(18, 20, 24, 232);
+    public static readonly Color MauThe = new Color32(38, 42, 50, 255);
+    public static readonly Color MauNhan = new Color32(255, 178, 46, 255);
+    public static readonly Color MauVang = new Color32(255, 222, 96, 255);
     public static readonly Color MauDo = new Color32(240, 96, 96, 255);
     public static readonly Color MauXanh = new Color32(92, 214, 140, 255);
     public static readonly Color MauChu = new Color32(236, 243, 248, 255);
@@ -17,7 +17,23 @@ public static class KieuGiaoDien
 
     public static GUIStyle Panel, The, TieuDe, Chu, ChuNho, ChuPhai, Tien, Nut, NutChinh, NutNguy, NhanPhim;
 
+    /// <summary>Font chữ HUD: Baloo 2 ExtraBold (OFL, có dấu tiếng Việt); thiếu file thì dùng font mặc định.</summary>
+    public static Font Font
+    {
+        get
+        {
+            if (font == null) font = Resources.Load<Font>("Fonts/Baloo2-ExtraBold");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            return font;
+        }
+    }
+
+    private static Font font;
+
     private static Texture2D texNen;
+    private static int khungCot = -1;
+    private static EventType suKienCot;
+    private static float yCot;
 
     public static float TiLe => Mathf.Clamp(Screen.height / 1080f, .6f, 2f);
     public static float Rong => Screen.width / TiLe;
@@ -34,7 +50,7 @@ public static class KieuGiaoDien
     public static void TaoNeuCan()
     {
         if (texNen != null) return; // texture bị hủy (đổi scene) thì tạo lại toàn bộ
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        Font font = Font;
         texNen = BoGoc(MauNen);
 
         Panel = new GUIStyle
@@ -45,14 +61,14 @@ public static class KieuGiaoDien
         };
         The = new GUIStyle(Panel) { normal = { background = BoGoc(MauThe) }, padding = new RectOffset(14, 14, 10, 10) };
 
-        Chu = new GUIStyle { font = font, fontSize = 19, wordWrap = true, richText = true, alignment = TextAnchor.MiddleLeft, normal = { textColor = MauChu } };
-        ChuNho = new GUIStyle(Chu) { fontSize = 15, normal = { textColor = MauChuPhu } };
-        ChuPhai = new GUIStyle(Chu) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold };
-        TieuDe = new GUIStyle(Chu) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = MauNhan } };
-        Tien = new GUIStyle(Chu) { fontSize = 26, fontStyle = FontStyle.Bold, normal = { textColor = MauVang } };
+        Chu = new GUIStyle { font = font, fontSize = 20, wordWrap = true, richText = true, alignment = TextAnchor.MiddleLeft, normal = { textColor = MauChu } };
+        ChuNho = new GUIStyle(Chu) { fontSize = 16, normal = { textColor = MauChuPhu } };
+        ChuPhai = new GUIStyle(Chu) { alignment = TextAnchor.MiddleRight };
+        TieuDe = new GUIStyle(Chu) { fontSize = 30, alignment = TextAnchor.MiddleCenter, normal = { textColor = MauNhan } };
+        Tien = new GUIStyle(Chu) { fontSize = 34, normal = { textColor = MauVang } };
         NhanPhim = new GUIStyle(Chu)
         {
-            fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
+            fontSize = 17, alignment = TextAnchor.MiddleCenter,
             normal = { background = BoGoc(new Color32(236, 243, 248, 255)), textColor = new Color32(20, 32, 44, 255) },
             border = new RectOffset(12, 12, 12, 12), padding = new RectOffset(6, 6, 2, 2)
         };
@@ -72,16 +88,28 @@ public static class KieuGiaoDien
         return rongPhim + rongChu + 34f;
     }
 
-    /// <summary>Một hàng gợi ý phím căn giữa màn hình; tham số theo cặp: phím, mô tả.</summary>
-    public static void VeDongPhim(float y, params string[] cap)
+    /// <summary>
+    /// Cột gợi ý phím bên trái màn hình (kiểu Supermarket Simulator); tham số theo cặp: phím, mô tả.
+    /// Nhiều script gọi trong cùng một sự kiện GUI thì các khung xếp nối tiếp nhau, không đè lên nhau.
+    /// </summary>
+    public static void VeDongPhim(params string[] cap)
     {
-        float tong = 0f;
+        Event e = Event.current;
+        if (khungCot != Time.frameCount || suKienCot != e.type)
+        {
+            khungCot = Time.frameCount;
+            suKienCot = e.type;
+            yCot = Cao * .5f - 90f;
+        }
+        float rong = 0f;
         for (int i = 0; i + 1 < cap.Length; i += 2)
-            tong += Mathf.Max(30f, NhanPhim.CalcSize(new GUIContent(cap[i])).x + 12f) + Chu.CalcSize(new GUIContent(cap[i + 1])).x + 34f;
-        float x = (Rong - tong) * .5f;
-        GUI.Box(new Rect(x - 16f, y - 6f, tong + 12f, 44f), GUIContent.none, Panel);
-        for (int i = 0; i + 1 < cap.Length; i += 2)
-            x += VePhim(x, y, cap[i], cap[i + 1]);
+            rong = Mathf.Max(rong, Mathf.Max(30f, NhanPhim.CalcSize(new GUIContent(cap[i])).x + 12f) + Chu.CalcSize(new GUIContent(cap[i + 1])).x + 14f);
+        float cao = cap.Length / 2 * 40f + 14f;
+        GUI.Box(new Rect(16f, yCot, rong + 28f, cao), GUIContent.none, Panel);
+        float y = yCot + 8f;
+        for (int i = 0; i + 1 < cap.Length; i += 2, y += 40f)
+            VePhim(30f, y, cap[i], cap[i + 1]);
+        yCot += cao + 10f;
     }
 
     public static void VeThanhTienDo(Rect r, float tiLe, Color mau)
@@ -98,7 +126,7 @@ public static class KieuGiaoDien
     {
         return new GUIStyle
         {
-            font = font, fontSize = 19, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true,
+            font = font, fontSize = 19, alignment = TextAnchor.MiddleCenter, wordWrap = true,
             border = new RectOffset(12, 12, 12, 12), padding = new RectOffset(10, 10, 6, 6),
             normal = { background = BoGoc(mau), textColor = Color.white },
             hover = { background = BoGoc(Color.Lerp(mau, Color.white, .2f)), textColor = Color.white },
@@ -107,11 +135,11 @@ public static class KieuGiaoDien
         };
     }
 
-    // Texture 32x32 bo góc bán kính 10 px, dùng 9-slice qua border 12
+    // Texture 32x32 bo góc bán kính 7 px, dùng 9-slice qua border 12
     private static Texture2D BoGoc(Color mau)
     {
         const int n = 32;
-        const float r = 10f;
+        const float r = 7f;
         var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)

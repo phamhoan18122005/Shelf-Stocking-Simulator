@@ -12,11 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 899cd4b7853ac544f8b9a018d961f96b, type: 3}
   m_Name: PRD_ORANGE
   m_EditorClassIdentifier: Assembly-CSharp::ProductData
+  productID: 
+  productName: 
+  category: 0
+  price: 0
+  icon: {fileID: 21300000, guid: e1bdc2203320eed439a1f981f3d7e25b, type: 3}
+  productPrefab: {fileID: 0}
   maSanPham: PRD_ORANGE
   tenSanPham: "N\u01B0\u1EDBc cam"
   nhom: 2
-  giaMoiThung: 80000
-  soLuongMoiThung: 8
+  giaMoiThung: 120000
+  soLuongMoiThung: 12
   giaBanLe: 18000
   capMoKhoa: 1
   model: {fileID: 7815797964869536676, guid: 903dc639e76889c43bd1a6dc7e93f340, type: 3}

@@ -12,8 +12,20 @@ public class DayOneNpcBootstrap : MonoBehaviour
     private ShelfInventoryManager inventoryManager;
     private readonly Dictionary<ProductData, ShelfInventory> productShelves = new();
     private bool ready;
-    private ODatHang[] cacOKe; // T49: ô kệ cố định trong scene, tìm một lần thay vì mỗi frame
-    private ODatHang[] CacOKe => cacOKe ??= FindObjectsByType<ODatHang>();
+    private ODatHang[] cacOKe; // T49: chỉ tìm lại ô khi người chơi thêm/bớt kệ, không tìm mỗi frame
+    private int phienBanKe = -1;
+    private ODatHang[] CacOKe
+    {
+        get
+        {
+            if (cacOKe == null || phienBanKe != QuanLyKe.PhienBan)
+            {
+                cacOKe = FindObjectsByType<ODatHang>();
+                phienBanKe = QuanLyKe.PhienBan;
+            }
+            return cacOKe;
+        }
+    }
     private string setupStatus = "Dang khoi tao NPC va du lieu cua hang.";
     public int SoKhachMucTieu { get; private set; } = 7;
 
@@ -50,6 +62,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
         inventoryManager.shelves.Clear();
         foreach (ShelfInventory shelf in productShelves.Values) shelf.BeginPhysicalSync();
         var shelfCenters = new Dictionary<ProductData, Vector3>();
+        var shelfFronts = new Dictionary<ProductData, Vector3>();
         var shelfCounts = new Dictionary<ProductData, int>();
         foreach (ODatHang slot in CacOKe)
         {
@@ -62,6 +75,8 @@ public class DayOneNpcBootstrap : MonoBehaviour
                     shelfCenters[product] = shelfCenters.TryGetValue(product, out Vector3 center)
                         ? center + slot.transform.position
                         : slot.transform.position;
+                    Vector3 front = slot.transform.position + Vector3.ProjectOnPlane(slot.transform.forward, Vector3.up).normalized * .75f;
+                    shelfFronts[product] = shelfFronts.TryGetValue(product, out Vector3 f) ? f + front : front;
                     shelfCounts[product] = shelfCounts.TryGetValue(product, out int count) ? count + 1 : 1;
                 }
             }
@@ -74,7 +89,9 @@ public class DayOneNpcBootstrap : MonoBehaviour
             {
                 center /= count;
                 center.y = 0f;
-                if (NavMesh.SamplePosition(center, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+                Vector3 standPoint = shelfFronts[entry.Key] / count;
+                standPoint.y = 0f;
+                if (NavMesh.SamplePosition(standPoint, out NavMeshHit hit, 2f, NavMesh.AllAreas))
                     entry.Value.destinationPoint.transform.position = hit.position;
                 if (entry.Value.destinationPoint.lookPoint != null)
                     entry.Value.destinationPoint.lookPoint.position = center + Vector3.up * 0.6f;
@@ -105,7 +122,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
         }
         spawner.dayOneOrders = orders;
         spawner.maxTotalCustomers = orders.Count;
-        float averageSpawnGap = 480f / Mathf.Max(1, orders.Count);
+        float averageSpawnGap = 480f / EconomyManager.TocDoNgay / Mathf.Max(1, orders.Count);
         spawner.minSpawnInterval = Mathf.Max(2f, averageSpawnGap * 0.75f);
         spawner.maxSpawnInterval = averageSpawnGap * 1.25f;
         SoKhachMucTieu = orders.Count;
@@ -227,6 +244,8 @@ public class DayOneNpcBootstrap : MonoBehaviour
 
         var sources = new List<NavMeshBuildSource>();
         var markups = new List<NavMeshBuildMarkup>();
+        foreach (KeHang ke in FindObjectsByType<KeHang>()) // kệ di chuyển được dùng NavMeshObstacle, không nướng vào NavMesh
+            markups.Add(new NavMeshBuildMarkup { root = ke.transform, ignoreFromBuild = true });
         NavMeshBuilder.CollectSources(null, ~0, NavMeshCollectGeometry.PhysicsColliders,
             0, markups, sources);
         NavMeshBuildSettings settings = NavMesh.GetSettingsByID(agent.agentTypeID);
@@ -250,12 +269,12 @@ public class DayOneNpcBootstrap : MonoBehaviour
         systems.AddComponent<StoreFinance>();
 
         Transform shelfParent = GameObject.Find("CacSlot")?.transform;
-        ODatHang[] slots = FindObjectsByType<ODatHang>();
         Vector3 shelfCenter = Vector3.zero;
-        if (slots.Length > 0)
+        if (shelfParent != null && shelfParent.childCount > 0)
         {
-            foreach (ODatHang slot in slots) shelfCenter += slot.transform.position;
-            shelfCenter /= slots.Length;
+            // mốc cố định của kệ tường gốc (đã ẩn), kệ người chơi đặt có thể nằm bất kỳ đâu
+            foreach (Transform slot in shelfParent) shelfCenter += slot.position;
+            shelfCenter /= shelfParent.childCount;
             shelfCenter.y = 0f;
         }
         else if (shelfParent != null)
@@ -408,16 +427,14 @@ public class DayOneNpcBootstrap : MonoBehaviour
         if (MenuGame.DangMo || QuanLyNgayMot.DangDinhChi ||
             QuanLyNgayMot.Instance != null && QuanLyNgayMot.Instance.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.TongKet) return;
         KieuGiaoDien.BatDauVe();
-        float width = 380f;
-        Rect panel = new Rect(KieuGiaoDien.Rong - width - 20f, 16f, width, 168f);
+        float width = 400f; // ngay dưới bảng tiền/giờ ở góc trên phải
+        Rect panel = new Rect(KieuGiaoDien.Rong - width - 20f, 156f, width, 112f);
         GUI.Box(panel, GUIContent.none, KieuGiaoDien.Panel);
-        GUIStyle heading = new GUIStyle(KieuGiaoDien.TieuDe) { fontSize = 19, alignment = TextAnchor.MiddleLeft };
-        GUIStyle line = new GUIStyle(KieuGiaoDien.Chu) { fontSize = 17 };
-        GUIStyle so = new GUIStyle(KieuGiaoDien.ChuPhai) { fontSize = 17 };
+        GUIStyle heading = new GUIStyle(KieuGiaoDien.TieuDe) { fontSize = 18, alignment = TextAnchor.MiddleLeft };
+        GUIStyle line = new GUIStyle(KieuGiaoDien.ChuNho) { fontSize = 15 };
+        GUIStyle so = new GUIStyle(KieuGiaoDien.ChuPhai) { fontSize = 18 };
 
-        float x = panel.x + 20f, y = panel.y + 12f, w = panel.width - 40f;
-        GUI.Label(new Rect(x, y, w, 28f), "KHÁCH HÀNG HÔM NAY", heading);
-        y += 36f;
+        float x = panel.x + 16f, y = panel.y + 8f, w = panel.width - 32f;
 
         QuanLyNgayMot manager = QuanLyNgayMot.Instance;
         bool isOpen = manager != null && manager.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.DangMoCua;
@@ -426,21 +443,20 @@ public class DayOneNpcBootstrap : MonoBehaviour
         int spawned = spawner != null ? spawner.TotalSpawnedCustomers : 0;
         int active = spawner != null ? spawner.ActiveCustomerCount : 0;
 
-        GUI.Label(new Rect(x, y, w, 26f), "Đã vào / đang trong tiệm", line);
-        GUI.Label(new Rect(x, y, w, 26f), spawned + "/" + target + "  •  " + active, so);
-        y += 28f;
-        GUI.Label(new Rect(x, y, w, 26f), "Đã thanh toán", line);
-        GUI.Label(new Rect(x, y, w, 26f), served + "/" + target, so);
+        GUI.Label(new Rect(x, y, w, 28f), "KHÁCH HÔM NAY", heading);
+        GUI.Label(new Rect(x, y, w, 28f), "Đã thanh toán " + served + "/" + target, so);
         y += 30f;
+        GUI.Label(new Rect(x, y, w, 22f), "Đã vào " + spawned + "/" + target + "   •   Đang trong tiệm " + active, line);
+        y += 26f;
         KieuGiaoDien.VeThanhTienDo(new Rect(x, y, w, 8f), target > 0 ? (float)served / target : 0f, KieuGiaoDien.MauXanh);
-        y += 14f;
+        y += 12f;
 
         string next = !ready ? setupStatus
             : !isOpen ? "Cửa hàng chưa mở."
             : spawner != null && spawner.IsSpawning ? $"Khách tiếp theo sau khoảng {spawner.SecondsUntilNextSpawn:0} giây."
             : spawner != null && spawned >= target ? "Đã đủ khách hôm nay; chờ họ mua xong."
             : "Đang chờ khách đến.";
-        GUI.Label(new Rect(x, y, w, 26f), next, KieuGiaoDien.ChuNho);
+        GUI.Label(new Rect(x, y, w, 24f), next, line);
     }
 
     private void OnDestroy() { if (Instance == this) Instance = null; }

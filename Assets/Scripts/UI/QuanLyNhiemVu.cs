@@ -32,7 +32,7 @@ public class QuanLyNhiemVu : MonoBehaviour
     private readonly List<MucTieu> mucTieu = new();
     private int ngay = 1;
     private int capCuaHang = 1;
-    private bool dangMoBang = true;
+    private bool dangMoBang; // mặc định gọn: chỉ hiện mục tiêu đang làm, J để mở cả danh sách
     private bool daTraThuong;
     private long tongThuongNgay;
     private string thongBaoHoanThanh;
@@ -221,15 +221,11 @@ public class QuanLyNhiemVu : MonoBehaviour
         if (MenuGame.DangMo || QuanLyNgayMot.DangDinhChi ||
             QuanLyNgayMot.Instance != null && QuanLyNgayMot.Instance.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.TongKet) return;
         KieuGiaoDien.BatDauVe();
-        GUI.skin.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        GUI.skin.font = KieuGiaoDien.Font;
         TaoStyleNeuCan();
         const float width = 380f;
         const float x = 20f;
-        const float top = 162f; // dưới bảng tiền của HUD
-        string nutBang = dangMoBang ? "[J] Thu gọn" : "[J] Mở mục tiêu";
-        if (GUI.Button(new Rect(x, top, width, 42f),
-                $"MỤC TIÊU NGÀY {ngay}     {nutBang}", toggleStyle))
-            dangMoBang = !dangMoBang;
+        const float top = 16f;
 
         if (Time.unscaledTime < thoiDiemHetThongBao && !string.IsNullOrEmpty(thongBaoHoanThanh))
         {
@@ -238,26 +234,43 @@ public class QuanLyNhiemVu : MonoBehaviour
                 thongBaoHoanThanh, new GUIStyle(headingStyle) { alignment = TextAnchor.MiddleCenter });
         }
 
-        if (!dangMoBang) return;
+        int xong = 0;
+        MucTieu dangLam = null;
+        foreach (MucTieu item in mucTieu)
+        {
+            if (item.hoanThanh) xong++;
+            else if (dangLam == null) dangLam = item;
+        }
+
+        if (!dangMoBang)
+        {
+            // thẻ gọn kiểu Supermarket Simulator: tiêu đề, mục tiêu đang làm, tiến độ
+            string ten = dangLam != null ? dangLam.ten : "Đã hoàn thành tất cả!";
+            string tienDo = dangLam != null ? TienDoChu(dangLam) : xong + "/" + mucTieu.Count;
+            float caoTen = objectiveStyle.CalcHeight(new GUIContent(ten), width - 32f);
+            Rect the = new Rect(x, top, width, 74f + caoTen);
+            if (GUI.Button(the, GUIContent.none, panelStyle)) dangMoBang = true;
+            GUI.Label(new Rect(x, top + 8f, width, 30f), "MỤC TIÊU " + xong + "/" + mucTieu.Count, new GUIStyle(headingStyle) { alignment = TextAnchor.MiddleCenter });
+            GUI.Label(new Rect(x + 16f, top + 38f, width - 32f, caoTen), ten, new GUIStyle(objectiveStyle) { alignment = TextAnchor.UpperCenter });
+            GUI.Label(new Rect(x, top + 40f + caoTen, width, 26f), tienDo + "     [J] Chi tiết", new GUIStyle(rewardStyle) { alignment = TextAnchor.MiddleCenter });
+            return;
+        }
 
         float panelHeight = ngay == 1 ? 560f : 470f;
-        GUI.Box(new Rect(x, top + 50f, width, panelHeight), GUIContent.none, panelStyle);
-        GUILayout.BeginArea(new Rect(x + 18f, top + 62f, width - 36f, panelHeight - 20f));
+        if (GUI.Button(new Rect(x, top, width, 40f), "MỤC TIÊU NGÀY " + ngay + "      [J] Thu gọn", toggleStyle))
+            dangMoBang = false;
+        GUI.Box(new Rect(x, top + 48f, width, panelHeight), GUIContent.none, panelStyle);
+        GUILayout.BeginArea(new Rect(x + 18f, top + 60f, width - 36f, panelHeight - 20f));
         GUILayout.Label(ngay == 1 ? "HƯỚNG DẪN NGÀY ĐẦU" : "MỤC TIÊU KINH DOANH", headingStyle);
         GUILayout.Label(ngay == 1
             ? "Làm quen với các thao tác chính của cửa hàng."
             : "Hoàn thành mục tiêu trước khi ngày kinh doanh kết thúc.", instructionStyle);
         GUILayout.Space(8f);
 
-        int completed = 0;
-        foreach (MucTieu item in mucTieu)
-        {
-            VeMucTieu(item);
-            if (item.hoanThanh) completed++;
-        }
+        foreach (MucTieu item in mucTieu) VeMucTieu(item);
 
         GUILayout.Space(4f);
-        GUILayout.Label($"TIẾN ĐỘ  {completed}/{mucTieu.Count}", headingStyle);
+        GUILayout.Label($"TIẾN ĐỘ  {xong}/{mucTieu.Count}", headingStyle);
         if (ngay > 1)
             GUILayout.Label("Thưởng được cộng vào tiền mặt khi chốt ngày.", instructionStyle);
         GUILayout.EndArea();
@@ -268,15 +281,16 @@ public class QuanLyNhiemVu : MonoBehaviour
         GUILayout.BeginVertical(cardStyle);
         GUILayout.Label((item.hoanThanh ? "✓  " : "○  ") + item.ten, objectiveStyle);
         GUILayout.Label(item.huongDan, instructionStyle);
-        string progress = item.loai == LoaiMucTieu.DoanhThu
-            ? Tien(item.tienDoTien) + " / " + Tien(item.chiTieuTien)
-            : item.loai == LoaiMucTieu.GioiHanBoVe
-                ? "bỏ về " + item.tienDo + " / tối đa " + item.chiTieu
-                : Mathf.Min(item.tienDo, item.chiTieu) + " / " + item.chiTieu;
-        GUILayout.Label("Tiến độ: " + progress + "    |    Thưởng: " + Tien(item.tienThuong), rewardStyle);
+        GUILayout.Label("Tiến độ: " + TienDoChu(item) + "    |    Thưởng: " + Tien(item.tienThuong), rewardStyle);
         GUILayout.EndVertical();
         GUILayout.Space(5f);
     }
+
+    private static string TienDoChu(MucTieu item) => item.loai == LoaiMucTieu.DoanhThu
+        ? Tien(item.tienDoTien) + " / " + Tien(item.chiTieuTien)
+        : item.loai == LoaiMucTieu.GioiHanBoVe
+            ? "bỏ về " + item.tienDo + " / tối đa " + item.chiTieu
+            : Mathf.Min(item.tienDo, item.chiTieu) + " / " + item.chiTieu;
 
     private void TangTienDo(LoaiMucTieu loai, int soLuong)
     {
@@ -302,28 +316,27 @@ public class QuanLyNhiemVu : MonoBehaviour
         // nền bo góc theo bộ style chung
         panelStyle = new GUIStyle(KieuGiaoDien.Panel) { padding = new RectOffset(12, 12, 10, 10) };
         cardStyle = new GUIStyle(KieuGiaoDien.The) { padding = new RectOffset(12, 12, 8, 8) };
+        // font Baloo đã đậm sẵn nên không bật Bold
         headingStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 20,
-            fontStyle = FontStyle.Bold,
-            normal = { textColor = new Color(0.55f, 0.9f, 0.8f) }
+            fontSize = 24,
+            normal = { textColor = KieuGiaoDien.MauNhan }
         };
         objectiveStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 16,
-            fontStyle = FontStyle.Bold,
+            fontSize = 19,
             wordWrap = true,
             normal = { textColor = Color.white }
         };
         instructionStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 14,
+            fontSize = 15,
             wordWrap = true,
             normal = { textColor = new Color(0.8f, 0.85f, 0.88f) }
         };
         rewardStyle = new GUIStyle(instructionStyle)
         {
-            fontSize = 13,
+            fontSize = 15,
             normal = { textColor = new Color(0.62f, 0.93f, 0.78f) }
         };
         toggleStyle = new GUIStyle(KieuGiaoDien.Nut)
