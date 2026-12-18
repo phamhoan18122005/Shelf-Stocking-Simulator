@@ -5,7 +5,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using SupermarketWorldUI;
 public static class BuildSupermarketUI {
- const string Root="Assets/SupermarketWorldUI/Prefabs";
+ const string Root="Assets/Prefabs/UI";
  static Font font;
  static readonly Color navy=new Color(.04f,.10f,.17f),blue=new Color(.075f,.31f,.48f),cardBlue=new Color(.09f,.37f,.56f),cyan=new Color(.03f,.68f,.78f),white=Color.white,green=new Color(.09f,.66f,.32f);
  [MenuItem("Tools/Supermarket UI/Generate V2 Product Cards")]
