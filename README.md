@@ -87,12 +87,3 @@ Assets/
 | `Player/` | Điều khiển góc nhìn thứ nhất, nhặt đồ, cửa tự động |
 | `ProductSystem/`, `Data/` | `ProductData` và `ProductDatabase` |
 | `UI/` | Menu, HUD, máy tính đặt hàng, thu ngân, bảng mục tiêu; `UI/Editor/` là công cụ dựng UI trong Editor |
-
-## Thành viên
-
-| Họ tên | MSV | Phụ trách |
-|---|---|---|
-| Đinh Ngọc Hải | B23DCPT106 | |
-| Phạm Việt Hoàn | B23DCPT137 | |
-| Nguyễn Đức Hoàng | B23DCPT138 | Hệ thống và dữ liệu: sản phẩm, tiền, đặt hàng, chu kỳ ngày, lưu/tải |
-| Nguyễn Mạnh Tân | B23DCPT281 | |
