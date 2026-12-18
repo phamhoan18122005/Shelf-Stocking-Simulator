@@ -21,11 +21,12 @@ public class QuanLyKe : MonoBehaviour
     // Ma = tên prefab trong Resources/ShelfStocking
     public static readonly LoaiKe[] CacLoai =
     {
-        new LoaiKe("KeNho", "Kệ nhỏ 8 ngăn", 400000, 1),
-        new LoaiKe("TuDongNam", "Tủ đông nằm 4 giỏ", 450000, 2),
-        new LoaiKe("KeDai", "Kệ dài 32 ngăn", 1200000, 2),
-        new LoaiKe("TuMatDung", "Tủ mát đứng 40 ngăn", 1600000, 3),
-        new LoaiKe("KeDoi", "Kệ đôi 2 mặt 64 ngăn", 2000000, 3),
+        // Giá hồi vốn khoảng 2-3 ngày lãi ròng của cấp mở khóa; kệ càng lớn càng rẻ trên mỗi ngăn
+        new LoaiKe("KeNho", "Kệ nhỏ 8 ngăn", 250000, 1),
+        new LoaiKe("TuDongNam", "Tủ đông nằm 4 giỏ", 350000, 2),
+        new LoaiKe("KeDai", "Kệ dài 32 ngăn", 900000, 2),
+        new LoaiKe("TuMatDung", "Tủ mát đứng 40 ngăn", 1200000, 3),
+        new LoaiKe("KeDoi", "Kệ đôi 2 mặt 64 ngăn", 1500000, 3),
     };
 
     [SerializeField] private int soKeToiDa = 10;

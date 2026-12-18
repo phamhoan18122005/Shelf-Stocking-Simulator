@@ -123,9 +123,11 @@ public class MayTinhTuongTac : MonoBehaviour
         }
 
         if (DangNhinMayTinh(cameraNhin, khoangCachTuongTac, lopMayTinh)
-            && Keyboard.current.fKey.wasPressedThisFrame)
+            && Keyboard.current.fKey.wasPressedThisFrame && !DangBan())
             MoGiaoDien();
     }
+
+    private static bool DangBan() => QuanLyNgayMot.Instance != null && QuanLyNgayMot.Instance.DangBan;
 
     private void OnGUI()
     {
@@ -133,7 +135,7 @@ public class MayTinhTuongTac : MonoBehaviour
             || !DangNhinMayTinh(cameraNhin, khoangCachTuongTac, lopMayTinh))
             return;
 
-        if (QuanLyKe.DangDiChuyenKe) return;
+        if (QuanLyKe.DangDiChuyenKe || DangBan()) return;
         KieuGiaoDien.BatDauVe();
         KieuGiaoDien.VeDongPhim("F", "Sử dụng máy tính");
     }

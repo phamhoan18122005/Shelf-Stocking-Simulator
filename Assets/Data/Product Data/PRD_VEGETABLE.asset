@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_VEGETABLE
   tenSanPham: Rau
   nhom: 4
-  giaMoiThung: 240000
-  soLuongMoiThung: 12
+  giaMoiThung: 160000
+  soLuongMoiThung: 8
   giaBanLe: 35000
   capMoKhoa: 2
   model: {fileID: -601574140691194781, guid: 342b7bf56fab8ad438533d038398f259, type: 3}

@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_MOUTHWASH
   tenSanPham: "N\u01B0\u1EDBc s\xFAc mi\u1EC7ng"
   nhom: 3
-  giaMoiThung: 300000
-  soLuongMoiThung: 12
+  giaMoiThung: 200000
+  soLuongMoiThung: 8
   giaBanLe: 42000
   capMoKhoa: 2
   model: {fileID: 4234380136311138938, guid: 73fe124a89e72ea40ba7ea5cb0c3959a, type: 3}

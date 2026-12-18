@@ -28,6 +28,10 @@ public class DayOneNpcBootstrap : MonoBehaviour
     }
     private string setupStatus = "Dang khoi tao NPC va du lieu cua hang.";
     public int SoKhachMucTieu { get; private set; } = 7;
+    // Khách đến rải trong 80% đầu giờ mở cửa; phần còn lại để khách cuối kịp mua và thanh toán trước 20:00
+    private const float TiLeGioDonKhach = 0.8f;
+    private int gioToiThieu, gioToiDa;
+    private float lanKiemTraBoSung;
 
     private void Awake() { Instance = this; }
 
@@ -59,6 +63,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
     private void Update()
     {
         if (!ready || inventoryManager == null) return;
+        BoSungKhachKhiCoHang();
         inventoryManager.shelves.Clear();
         foreach (ShelfInventory shelf in productShelves.Values) shelf.BeginPhysicalSync();
         var shelfCenters = new Dictionary<ProductData, Vector3>();
@@ -108,25 +113,46 @@ public class DayOneNpcBootstrap : MonoBehaviour
             return;
         }
         int level = Mathf.Clamp(EconomyManager.Instance != null ? EconomyManager.Instance.StoreLevel : 1, 1, 3);
-        int minCustomers = level == 1 ? 6 : level == 2 ? 9 : 12;
-        int maxCustomers = level == 1 ? 8 : level == 2 ? 11 : 15;
-        int minBasket = level == 1 ? 3 : level == 2 ? 5 : 6;
-        int maxBasket = level == 1 ? 5 : level == 2 ? 6 : 9;
+        // Nhiều khách hơn nhưng giỏ nhỏ hơn: tổng hàng bán/ngày gần như cũ (giữ cân bằng theo mô phỏng), người chơi bận tay hơn
+        int minCustomers = level == 1 ? 12 : level == 2 ? 14 : 13;
+        int maxCustomers = level == 1 ? 14 : level == 2 ? 17 : 16;
+        int minBasket = level == 1 ? 2 : level == 2 ? 3 : 4;
+        int maxBasket = level == 1 ? 4 : level == 2 ? 5 : 7;
         int requestedCustomers = Random.Range(minCustomers, maxCustomers + 1);
-        List<CustomerSpawner.DayOneCustomerOrder> orders = BuildDayOneOrders(requestedCustomers, minBasket, maxBasket);
-        if (orders.Count == 0)
-        {
-            spawner.ReportStatus("Chua co mat hang trong danh muc Ngay 1 nao tren ke.");
-            Debug.LogWarning("Day 1 NPC setup: no stocked products match the order catalog.", this);
-            return;
-        }
-        spawner.dayOneOrders = orders;
-        spawner.maxTotalCustomers = orders.Count;
-        float averageSpawnGap = 480f / EconomyManager.TocDoNgay / Mathf.Max(1, orders.Count);
+        gioToiThieu = minBasket;
+        gioToiDa = maxBasket;
+        SoKhachMucTieu = requestedCustomers; // cố định theo cấp; kệ thiếu hàng thì khách còn lại vào khi được bổ sung
+        // Nhịp đến tính theo số khách của ngày (không theo số đơn tạo được) để không có khoảng chờ dài
+        float averageSpawnGap = 480f / EconomyManager.TocDoNgay * TiLeGioDonKhach / requestedCustomers;
         spawner.minSpawnInterval = Mathf.Max(2f, averageSpawnGap * 0.75f);
         spawner.maxSpawnInterval = averageSpawnGap * 1.25f;
-        SoKhachMucTieu = orders.Count;
+        List<CustomerSpawner.DayOneCustomerOrder> orders = BuildDayOneOrders(requestedCustomers, minBasket, maxBasket);
+        spawner.dayOneOrders = orders;
+        spawner.maxTotalCustomers = orders.Count;
+        if (orders.Count == 0)
+        {
+            spawner.ReportStatus("Chua co mat hang nao tren ke; khach se vao khi ke co hang.");
+            return;
+        }
         spawner.ReportStatus($"Da tao {orders.Count} don hang tu cac mat hang dang co tren ke.");
+        spawner.StartSpawning();
+    }
+
+    // Hết đơn mà chưa đủ khách của ngày (do kệ thiếu hàng lúc mở cửa): kệ có hàng lại thì tạo thêm đơn và cho khách vào tiếp
+    private void BoSungKhachKhiCoHang()
+    {
+        if (spawner == null || spawner.IsSpawning || Time.unscaledTime < lanKiemTraBoSung) return;
+        lanKiemTraBoSung = Time.unscaledTime + 3f;
+        QuanLyNgayMot ql = QuanLyNgayMot.Instance;
+        if (ql == null || ql.TrangThaiHienTai != QuanLyNgayMot.TrangThaiNgay.DangMoCua) return;
+        if (ql.ThoiGianTrongNgay >= 480f * TiLeGioDonKhach) return;
+        int conLai = SoKhachMucTieu - spawner.TotalSpawnedCustomers;
+        if (conLai <= 0 || spawner.dayOneOrders.Count != spawner.TotalSpawnedCustomers) return;
+        List<CustomerSpawner.DayOneCustomerOrder> them = BuildDayOneOrders(conLai, gioToiThieu, gioToiDa, true);
+        if (them.Count == 0) return;
+        spawner.dayOneOrders.AddRange(them);
+        spawner.maxTotalCustomers = spawner.dayOneOrders.Count;
+        spawner.ReportStatus($"Ke co hang tro lai: them {them.Count} khach.");
         spawner.StartSpawning();
     }
 
@@ -181,7 +207,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
         return result;
     }
 
-    private List<CustomerSpawner.DayOneCustomerOrder> BuildDayOneOrders(int customerTarget, int minBasket, int maxBasket)
+    private List<CustomerSpawner.DayOneCustomerOrder> BuildDayOneOrders(int customerTarget, int minBasket, int maxBasket, bool truHangKhachDangMua = false)
     {
         var stock = new Dictionary<ProductData, int>();
         foreach (ODatHang slot in CacOKe)
@@ -192,6 +218,16 @@ public class DayOneNpcBootstrap : MonoBehaviour
                 ? count + slot.SoLuongHienTai
                 : slot.SoLuongHienTai;
         }
+        // Món khách trong tiệm còn định lấy đã được giữ chỗ: không chia lại cho khách mới
+        if (truHangKhachDangMua && ActiveCustomers != null)
+            foreach (CustomerAI khach in ActiveCustomers)
+            {
+                NPCShoppingList ds = khach != null ? khach.GetComponent<NPCShoppingList>() : null;
+                if (ds == null) continue;
+                foreach (ShoppingListItem mon in ds.ShoppingList)
+                    if (mon.product != null && stock.TryGetValue(mon.product, out int co))
+                        stock[mon.product] = co - mon.RemainingQuantity;
+            }
 
         List<ProductData> available = GetSupportedProducts();
         var remaining = new Dictionary<ProductData, int>(stock);
@@ -429,7 +465,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
             QuanLyNgayMot.Instance != null && QuanLyNgayMot.Instance.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.TongKet) return;
         KieuGiaoDien.BatDauVe();
         float width = 400f; // ngay dưới bảng tiền/giờ ở góc trên phải
-        Rect panel = new Rect(KieuGiaoDien.Rong - width - 20f, 156f, width, 112f);
+        Rect panel = new Rect(KieuGiaoDien.Rong - width - 20f, 202f, width, 112f); // dưới ô điểm hành vi
         GUI.Box(panel, GUIContent.none, KieuGiaoDien.Panel);
         GUIStyle heading = new GUIStyle(KieuGiaoDien.TieuDe) { fontSize = 18, alignment = TextAnchor.MiddleLeft };
         GUIStyle line = new GUIStyle(KieuGiaoDien.ChuNho) { fontSize = 15 };
@@ -455,8 +491,9 @@ public class DayOneNpcBootstrap : MonoBehaviour
         string next = !ready ? setupStatus
             : !isOpen ? "Cửa hàng chưa mở."
             : spawner != null && spawner.IsSpawning ? $"Khách tiếp theo sau khoảng {spawner.SecondsUntilNextSpawn:0} giây."
-            : spawner != null && spawned >= target ? "Đã đủ khách hôm nay; chờ họ mua xong."
-            : "Đang chờ khách đến.";
+            : spawned >= target ? "Đã đủ khách hôm nay; chờ họ mua xong."
+            : manager.ThoiGianTrongNgay >= 480f * TiLeGioDonKhach ? "Hết giờ đón khách mới; chờ khách cuối mua xong."
+            : "Kệ hết hàng: bổ sung hàng để khách vào tiếp.";
         GUI.Label(new Rect(x, y, w, 24f), next, line);
     }
 

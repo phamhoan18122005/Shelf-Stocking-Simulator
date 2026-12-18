@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 7105942231414445976}
   - component: {fileID: 4850305141819349330}
   - component: {fileID: 2267026164819167080}
+  - component: {fileID: 1209180718958287038}
   m_Layer: 0
   m_Name: CustomerNPC
   m_TagString: Untagged
@@ -201,6 +202,8 @@ MonoBehaviour:
   assignedQueuePoint: {fileID: 0}
   checkoutCompleted: 0
   assignedWaitingPoint: {fileID: 0}
+  kienNhanToiDa: 45
+  thoiGianKetToiDa: 15
 --- !u!114 &4850305141819349330
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -240,6 +243,28 @@ MonoBehaviour:
   cartItems: []
   totalQuantity: 0
   totalPrice: 0
+--- !u!114 &1209180718958287038
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5859791763320432144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da0f0c9813de71546a3694ee5a385aea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NgoaiHinhNgauNhien
+  cacMau:
+  - {fileID: 919132149155446097, guid: 96deab6d800c9b646afe1349073af847, type: 3}
+  - {fileID: 919132149155446097, guid: 7ca14f42add2e034c876e131a8797dac, type: 3}
+  - {fileID: 919132149155446097, guid: da5d5b32539e3ee418f298cfc2e62f95, type: 3}
+  - {fileID: 919132149155446097, guid: e0f78e6c8bceb15479c9ed00b607a472, type: 3}
+  - {fileID: 919132149155446097, guid: 62b038717e01b224a9449448db06cf6c, type: 3}
+  - {fileID: 919132149155446097, guid: 5ff9b8096dbf53149978ca8381848258, type: 3}
+  - {fileID: 919132149155446097, guid: 34b8389fead3f4547abea34401e6475a, type: 3}
+  - {fileID: 919132149155446097, guid: e4038ada44b701449838940feb8bdc9d, type: 3}
+  - {fileID: 919132149155446097, guid: a49eb7386053cfa4b87451e4d1ad16b5, type: 3}
 --- !u!1001 &4883246771783145135
 PrefabInstance:
   m_ObjectHideFlags: 0

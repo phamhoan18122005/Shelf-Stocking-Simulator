@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_BEEF
   tenSanPham: "Th\u1ECBt b\xF2"
   nhom: 6
-  giaMoiThung: 900000
-  soLuongMoiThung: 6
+  giaMoiThung: 600000
+  soLuongMoiThung: 4
   giaBanLe: 230000
   capMoKhoa: 3
   model: {fileID: 8878453025973910045, guid: 1b693baba880e0a40b8bfc69fcecd349, type: 3}

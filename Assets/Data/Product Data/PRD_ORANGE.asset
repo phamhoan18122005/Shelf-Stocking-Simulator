@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_ORANGE
   tenSanPham: "N\u01B0\u1EDBc cam"
   nhom: 2
-  giaMoiThung: 120000
-  soLuongMoiThung: 12
+  giaMoiThung: 80000
+  soLuongMoiThung: 8
   giaBanLe: 18000
   capMoKhoa: 1
   model: {fileID: 7815797964869536676, guid: 903dc639e76889c43bd1a6dc7e93f340, type: 3}

@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_MILK
   tenSanPham: "S\u1EEFa"
   nhom: 2
-  giaMoiThung: 96000
-  soLuongMoiThung: 12
+  giaMoiThung: 64000
+  soLuongMoiThung: 8
   giaBanLe: 13000
   capMoKhoa: 1
   model: {fileID: 8034818911971767518, guid: 15151b6c07884d94383494a2d0653743, type: 3}

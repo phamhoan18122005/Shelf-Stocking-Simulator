@@ -51,6 +51,10 @@ public class SaveData
     public int storeLevel = 1;
     public bool hasDebtWarning;
     public bool endless;
+    public string tenCuaHang;
+    public long noConLai;   // khoản vay ngân hàng còn phải trả
+    public int soKyTraGop;
+    public float diemHanhVi = 5f; // file lưu cũ không có trường này: coi như đầy điểm
     public int soKe;
     public List<KeLuu> cacKe = new List<KeLuu>(); // rỗng = file lưu cũ, giữ kệ ban đầu
     public bool coQuay;                    // false = file lưu cũ, quầy thu ngân ở chỗ gốc

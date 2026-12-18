@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_DETERGENT_LIQUID
   tenSanPham: "N\u01B0\u1EDBc gi\u1EB7t"
   nhom: 3
-  giaMoiThung: 480000
-  soLuongMoiThung: 8
+  giaMoiThung: 360000
+  soLuongMoiThung: 6
   giaBanLe: 95000
   capMoKhoa: 2
   model: {fileID: 1199717994328031500, guid: d02c841f1df587d469589648593d072c, type: 3}

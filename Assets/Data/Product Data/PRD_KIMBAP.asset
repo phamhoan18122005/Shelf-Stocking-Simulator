@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_KIMBAP
   tenSanPham: Kimpab
   nhom: 5
-  giaMoiThung: 270000
-  soLuongMoiThung: 6
+  giaMoiThung: 180000
+  soLuongMoiThung: 4
   giaBanLe: 75000
   capMoKhoa: 3
   model: {fileID: -9177213048862972861, guid: 66537bc2411c81345b7b79355b20acd0, type: 3}

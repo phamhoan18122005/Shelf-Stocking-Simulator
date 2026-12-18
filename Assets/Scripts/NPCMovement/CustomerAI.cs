@@ -96,6 +96,8 @@ public class CustomerAI : MonoBehaviour
     private float kienNhanConLai = -1f; // < 0: chua vao hang doi
     private bool dangDuocQuet;
     private bool daBoVe;
+    private bool daTruDiemBanDat; // điểm hành vi: chê đắt mà vẫn mua chỉ trừ một lần mỗi khách
+    private bool gapKeThieuHang;   // có món không lấy được vì kệ hết hàng
     private readonly List<HangTrongGio> hangDaLay = new();
 
     private struct HangTrongGio
@@ -256,6 +258,7 @@ public class CustomerAI : MonoBehaviour
             if (kienNhanConLai <= 0f)
             {
                 BoVe("cho qua " + kienNhanToiDa + " giay");
+                EconomyManager.Instance?.TruDiemHanhVi(EconomyManager.TruChoQuaLau, "khách chờ thanh toán quá lâu và bỏ về");
                 return;
             }
         }
@@ -393,6 +396,7 @@ public class CustomerAI : MonoBehaviour
 
         if (shelf == null)
         {
+            gapKeThieuHang = true;
             Debug.LogWarning(
                 "Bo qua do khong tim thay ke: " +
                 product.TenSanPham,
@@ -421,8 +425,14 @@ public class CustomerAI : MonoBehaviour
 
         if (!shelf.TakeProduct(product, quantity))
         {
+            gapKeThieuHang = true;
             Debug.LogWarning("Bo qua do khong du hang: " + product.TenSanPham, this);
             return;
+        }
+        if (doDu && !daTruDiemBanDat)
+        {
+            daTruDiemBanDat = true;
+            EconomyManager.Instance?.TruDiemHanhVi(EconomyManager.TruBanDat, "khách chê " + product.TenSanPham + " đắt nhưng vẫn phải mua");
         }
 
         hangDaLay.Add(new HangTrongGio
@@ -503,6 +513,8 @@ public class CustomerAI : MonoBehaviour
                     name + " co gio hang trong. Bo qua thanh toan.",
                     this
                 );
+                if (gapKeThieuHang)
+                    EconomyManager.Instance?.TruDiemHanhVi(EconomyManager.TruKeTrong, "khách vào nhưng kệ hết hàng, không mua được gì");
 
                 MoveToNextPoint();
                 return;

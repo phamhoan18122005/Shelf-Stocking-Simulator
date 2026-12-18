@@ -14,7 +14,7 @@ namespace SupermarketWorldUI {
   readonly Dictionary<int,int> cart=new Dictionary<int,int>();
   readonly List<ProductCardUI> cards=new List<ProductCardUI>();
   float headerRefreshTimer;
-  void Start(){ApplyVietnameseUI();BindButton("MarketPage/CartPanel/Order",Order);BindButton("TaxPage/PayTax",PayTax);BindButton("MarketTab",ShowMarket);BindButton("TaxTab",ShowTax);BindButton("FurnitureTab",ShowFurniture);furniturePanel=transform.Find("FurniturePage")?.gameObject;ShowPage(marketPanel,"MarketTab");BindButton("CheckoutPage/CartPanel/PayCash",CheckoutCash);BindButton("CheckoutPage/CartPanel/PayCard",CheckoutCard);if(searchField)searchField.onValueChanged.AddListener(_=>BuildProducts());Refresh();}
+  void Start(){ApplyVietnameseUI();BindButton("MarketPage/CartPanel/Order",Order);BindButton("TaxPage/PayTax",PayTax);BindButton("MarketTab",ShowMarket);BindButton("TaxTab",ShowTax);BindButton("FurnitureTab",ShowFurniture);furniturePanel=transform.Find("FurniturePage")?.gameObject;BindButton("BankTab",ShowBank);BindButton("BankPage/Borrow",Borrow);BindButton("BankPage/BuyPoint",BuyPoint);bankPanel=transform.Find("BankPage")?.gameObject;ShowPage(marketPanel,"MarketTab");BindButton("CheckoutPage/CartPanel/PayCash",CheckoutCash);BindButton("CheckoutPage/CartPanel/PayCard",CheckoutCard);if(searchField)searchField.onValueChanged.AddListener(_=>BuildProducts());Refresh();}
   void ApplyVietnameseUI(){Font font=KieuGiaoDien.Font;foreach(Text label in GetComponentsInChildren<Text>(true)){if(font!=null)label.font=font;switch(label.text){case "SUPERMARKET / MANAGEMENT":label.text="SIÊU THỊ / QUẢN LÝ";break;case "CHECKOUT / POS TERMINAL":label.text="QUẦY THANH TOÁN";break;case "BUSINESS TAX":label.text="THUẾ KINH DOANH";break;case "MARKET":label.text="ĐẶT HÀNG";break;case "TAX":label.text="THUẾ";break;case "PLACE ORDER":label.text="XÁC NHẬN ĐẶT HÀNG";break;case "PAY TAX":label.text="NỘP THUẾ";break;case "PAY CASH":label.text="THANH TOÁN TIỀN MẶT";break;case "PAY CARD":label.text="THANH TOÁN THẺ";break;case "Search products...":label.text="Tìm sản phẩm...";break;case "Cash received":label.text="Tiền khách đưa";break;case "Ready":label.text="Sẵn sàng";break;case "Select items to scan":label.text="Chọn hàng để thanh toán";break;}}}
   void BindButton(string path,UnityAction action){Transform target=transform.Find(path);if(!target)return;Button button=target.GetComponent<Button>();if(!button)return;button.onClick.RemoveAllListeners();button.onClick.AddListener(action);}
   void Update(){headerRefreshTimer+=Time.unscaledDeltaTime;if(headerRefreshTimer<.5f)return;headerRefreshTimer=0;if(StoreState.Instance!=null&&StoreState.Instance.DangKetNoiGameCu)StoreState.Instance.CapNhatTuGameCu();UpdateHeader();foreach(var card in cards)if(card)card.UpdateQuantity();}
@@ -23,9 +23,26 @@ namespace SupermarketWorldUI {
   public void ShowMarket(){ShowPage(marketPanel,"MarketTab");Refresh();}
   public void ShowTax(){ShowPage(taxPanel,"TaxTab");Refresh();}
   public void ShowFurniture(){ShowPage(furniturePanel,"FurnitureTab");Refresh();BuildFurniture();}
+  // tab NGÂN HÀNG: vay một khoản theo cấp cửa hàng, trả góp tự động mỗi tối
+  GameObject bankPanel;
+  public void ShowBank(){ShowPage(bankPanel,"BankTab");Refresh();UpdateBank();}
+  public void Borrow(){if(QuanLyNgayMot.Instance==null)return;QuanLyNgayMot.Instance.VayNganHang(out string kq);Status(kq);Refresh();UpdateBank();}
+  public void BuyPoint(){if(QuanLyNgayMot.Instance==null)return;QuanLyNgayMot.Instance.MuaDiemHanhVi(out string kq);Status(kq);Refresh();UpdateBank();}
+  void UpdateBank(){
+   var eco=EconomyManager.Instance;if(!bankPanel||eco==null)return;
+   Text info=bankPanel.transform.Find("BankInfo")?.GetComponent<Text>();Transform nut=bankPanel.transform.Find("Borrow");
+   int lai=(int)(EconomyManager.LaiSuat*100);
+   if(info)info.text=eco.DangNo
+    ?"ĐANG NỢ: "+Money((int)eco.NoConLai)+"\nCòn "+eco.SoKyConLai+" kỳ, kỳ tới trừ "+Money((int)eco.KyTraTiepTheo)+" lúc chốt ngày.\nTrả hết mới vay tiếp được."
+    :"HẠN MỨC (CẤP "+eco.StoreLevel+"): "+Money((int)EconomyManager.HanMucVay(eco.StoreLevel))+"\nLãi "+lai+"%, tự trả góp "+EconomyManager.SoKyTraGop+" tối liền cùng tiền thuê: "+Money((int)Math.Round(EconomyManager.HanMucVay(eco.StoreLevel)*(1f+EconomyManager.LaiSuat)/EconomyManager.SoKyTraGop))+"/kỳ.\nKhông trả nổi, số dư âm 2 tối liền là phá sản.";
+   if(info)info.text+="\n\nĐIỂM HÀNH VI: "+eco.DiemHanhVi.ToString("0.#").Replace('.', ',')+"/5 (về 0 là bị thu hồi giấy phép)";
+   Transform mua=bankPanel.transform.Find("BuyPoint");
+   if(mua){bool day=eco.DiemHanhVi>EconomyManager.DiemHanhViToiDa-1f;mua.GetComponent<Button>().interactable=!day;Text t=mua.GetComponentInChildren<Text>();if(t)t.text=day?"ĐIỂM HÀNH VI ĐÃ ĐỦ":"MUA 1 ĐIỂM HÀNH VI  "+Money((int)EconomyManager.GiaMotDiemHanhVi(eco.StoreLevel));}
+   if(nut){nut.GetComponent<Button>().interactable=!eco.DangNo;Text t=nut.GetComponentInChildren<Text>();if(t)t.text=eco.DangNo?"ĐANG TRẢ GÓP":"VAY "+Money((int)EconomyManager.HanMucVay(eco.StoreLevel));}
+  }
   void ShowPage(GameObject page,string tab){
-   if(marketPanel)marketPanel.SetActive(page==marketPanel);if(taxPanel)taxPanel.SetActive(page==taxPanel);if(furniturePanel)furniturePanel.SetActive(page==furniturePanel);
-   foreach(string t in new[]{"MarketTab","FurnitureTab","TaxTab"}){Transform b=transform.Find(t);if(b&&b.GetComponent<Image>())b.GetComponent<Image>().color=t==tab?new Color32(255,255,255,255):new Color32(28,86,170,255);Text c=b?b.GetComponentInChildren<Text>():null;if(c)c.color=t==tab?new Color32(28,86,170,255):Color.white;}
+   if(marketPanel)marketPanel.SetActive(page==marketPanel);if(taxPanel)taxPanel.SetActive(page==taxPanel);if(furniturePanel)furniturePanel.SetActive(page==furniturePanel);if(bankPanel)bankPanel.SetActive(page==bankPanel);
+   foreach(string t in new[]{"MarketTab","FurnitureTab","TaxTab","BankTab"}){Transform b=transform.Find(t);if(b&&b.GetComponent<Image>())b.GetComponent<Image>().color=t==tab?new Color32(255,255,255,255):new Color32(28,86,170,255);Text c=b?b.GetComponentInChildren<Text>():null;if(c)c.color=t==tab?new Color32(28,86,170,255):Color.white;}
   }
   // tab NỘI THẤT: thẻ dùng chung mẫu thẻ hàng hóa, nút + thành nút MUA
   public void BuildFurniture(){

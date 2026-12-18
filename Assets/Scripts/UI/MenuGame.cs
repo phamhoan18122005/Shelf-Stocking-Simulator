@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class MenuGame : MonoBehaviour
 {
-    private enum ManHinh { Dong, MenuChinh, TamDung, CaiDat, PhimDieuKhien, XacNhan }
+    private enum ManHinh { Dong, MenuChinh, TamDung, CaiDat, PhimDieuKhien, XacNhan, DatTen, Credits, HuongDan }
 
     public static bool DangMo => instance != null && instance.manHinh != ManHinh.Dong;
     /// <summary>Đặt true trước khi nạp lại scene để vào thẳng ngày mới (nút "Chơi lại từ đầu").</summary>
@@ -22,7 +22,9 @@ public class MenuGame : MonoBehaviour
     private float timeScaleTruoc = 1f;
     private bool coUiKhacFrameTruoc;
     private FirstPersonController nguoiChoi;
-    private GUIStyle kieuChu, kieuTieuDe, kieuNut;
+    private GUIStyle kieuChu, kieuTieuDe, kieuNut, kieuONhap;
+    private string tenNhap = "";
+    private bool canFocusONhap;
 
     private bool CoUiKhacDangMo =>
         MayTinhTuongTac.NguoiChoiDangMoMayTinh || QuanLyNgayMot.DangDinhChi ||
@@ -112,23 +114,25 @@ public class MenuGame : MonoBehaviour
         }
 
         float rong = 560f;
-        float cao = manHinh == ManHinh.PhimDieuKhien ? 580f : 500f;
-        Rect khung = new Rect((KieuGiaoDien.Rong - rong) * .5f, YKhung, rong, cao);
+        float cao = manHinh == ManHinh.HuongDan ? 640f : manHinh == ManHinh.PhimDieuKhien ? 580f : manHinh == ManHinh.DatTen ? 420f : 500f;
+        Rect khung = new Rect(XKhung(rong), YKhung, rong, cao);
         GUI.ModalWindow(7071, khung, VeCuaSo, GUIContent.none, kieuKhungMenu);
     }
 
     // ---------------- Màn hình khởi động ----------------
 
-    private static readonly Color MauNenToi = new Color32(10, 26, 51, 255);
-    private static readonly Color MauVienXanh = new Color32(63, 169, 245, 255);
-    private static readonly Color MauVangMenu = new Color32(255, 199, 44, 255);
+    // Cùng bảng màu với HUD (KieuGiaoDien): nền xám than, nhấn cam hổ phách
+    private static readonly Color MauNenToi = new Color32(18, 20, 24, 255);
+    private static readonly Color MauVienXanh = KieuGiaoDien.MauNhan;
+    private static readonly Color MauVangMenu = KieuGiaoDien.MauNhan;
 
     private Texture2D anhNen;
     private bool daTimAnhNen;
     private Texture2D texTamGiac;
     private readonly System.Collections.Generic.List<Texture2D> texMenu = new System.Collections.Generic.List<Texture2D>();
     private GUIStyle kieuTenGame, kieuTenGameBong, kieuKhungMenu, kieuThanh, kieuNenTrang, kieuVienTrang, kieuQuang;
-    private Texture2D texVienToi;
+    private Texture2D texVienToi, texMoTrai;
+    private GUIStyle kieuTenTrai, kieuTenTraiBong, kieuTenTraiCam;
     private ManHinh manHinhDangVe = ManHinh.Dong;
     private float moLuc;
 
@@ -140,7 +144,11 @@ public class MenuGame : MonoBehaviour
     }
     private GUIStyle kieuNutVang, kieuNutXanh, kieuNutDo, kieuNutTat, kieuNutVangNho, kieuNutXanhNho, kieuNutDoNho;
 
-    private const float YKhung = 300f; // khung menu nằm dưới tiêu đề lớn
+    // Màn khởi động: tên game + menu dồn sang trái để lộ cửa hàng bên phải ảnh nền; tạm dừng vẫn căn giữa
+    private bool BenTrai => !daVaoGame;
+    private const float XTrai = 110f;
+    private float YKhung => BenTrai ? 372f : 300f; // khung menu nằm dưới tiêu đề lớn
+    private float XKhung(float rong) => BenTrai ? XTrai : (KieuGiaoDien.Rong - rong) * .5f;
 
     // Khởi động: ảnh nền + tên game; tạm dừng: phủ tối lên cảnh đang chơi + chữ TẠM DỪNG
     private void VeNenMenu()
@@ -163,31 +171,54 @@ public class MenuGame : MonoBehaviour
         GUI.DrawTexture(man, Texture2D.whiteTexture);
         GUI.color = Color.white;
         GUI.DrawTexture(man, texVienToi); // tối dần ra mép để mắt dồn vào giữa
+        if (BenTrai) GUI.DrawTexture(man, texMoTrai); // tối phía trái cho chữ và nút dễ đọc, cửa hàng bên phải vẫn sáng
 
         float hien = Hien(0f, .6f);
-        Rect ten = new Rect(0f, 88f - (1f - hien) * 40f, W, 130f);
-        string chuTron = daVaoGame ? "TẠM DỪNG" : "SHELF STOCKING SIMULATOR";
-        string chuMau = daVaoGame ? chuTron : "SHELF STOCKING <color=#FFC72C>SIMULATOR</color>";
         GUI.color = new Color(1f, 1f, 1f, hien);
-        GUI.Label(new Rect(ten.x, ten.y + 9f, ten.width, ten.height), chuTron, kieuTenGameBong); // bóng đổ
-        for (int i = 0; i < 8; i++) // viền chữ dày 4 px
+        Rect ten;
+        if (BenTrai) // hai dòng vẽ riêng để khoảng cách dòng sát hơn mặc định của font
         {
-            float goc = i * Mathf.PI * .25f;
-            GUI.Label(new Rect(ten.x + Mathf.Cos(goc) * 4f, ten.y + Mathf.Sin(goc) * 4f, ten.width, ten.height), chuTron, kieuTenGameBong);
+            float xChu = XTrai - (1f - hien) * 60f;
+            VeChuVien(new Rect(xChu, 66f, W - XTrai, 120f), "SHELF STOCKING", "SHELF STOCKING", kieuTenTrai, kieuTenTraiBong);
+            ten = new Rect(xChu, 172f, W - XTrai, 120f);
+            VeChuVien(ten, "SIMULATOR", "SIMULATOR", kieuTenTraiCam, kieuTenTraiBong); // màu trong style, không dùng thẻ <color> vì thẻ bỏ qua độ mờ GUI.color
         }
-        GUI.Label(ten, chuMau, kieuTenGame);
+        else
+        {
+            ten = new Rect(0f, 88f - (1f - hien) * 40f, W, 130f);
+            string chu = daVaoGame ? "TẠM DỪNG" : "SHELF STOCKING SIMULATOR";
+            VeChuVien(ten, chu, daVaoGame ? chu : "SHELF STOCKING <color=#FFB22E>SIMULATOR</color>", kieuTenGame, kieuTenGameBong);
+        }
         float dai = 380f * Hien(.25f, .5f);
         GUI.color = new Color(MauVangMenu.r, MauVangMenu.g, MauVangMenu.b, hien);
-        GUI.Box(new Rect((W - dai) * .5f, ten.yMax + 4f, dai, 8f), GUIContent.none, kieuThanh);
+        GUI.Box(new Rect(BenTrai ? XTrai + 4f : (W - dai) * .5f, ten.yMax + 8f, dai, 8f), GUIContent.none, kieuThanh);
         GUI.color = Color.white;
+        if (BenTrai)
+        {
+            GUIStyle phuDe = new GUIStyle(kieuChu) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            phuDe.normal.textColor = new Color(1f, 1f, 1f, .85f * hien);
+            GUI.Label(new Rect(XTrai + 4f, ten.yMax + 20f, 600f, 32f), "A project for BGP", phuDe);
+        }
+    }
+
+    // Chữ có bóng đổ + viền 4 px (vẽ chữ tối lệch 8 hướng), rồi chữ màu lên trên
+    private static void VeChuVien(Rect r, string chuTron, string chuMau, GUIStyle kieu, GUIStyle kieuBong)
+    {
+        GUI.Label(new Rect(r.x, r.y + 9f, r.width, r.height), chuTron, kieuBong);
+        for (int i = 0; i < 8; i++)
+        {
+            float goc = i * Mathf.PI * .25f;
+            GUI.Label(new Rect(r.x + Mathf.Cos(goc) * 4f, r.y + Mathf.Sin(goc) * 4f, r.width, r.height), chuTron, kieuBong);
+        }
+        GUI.Label(r, chuMau, kieu);
     }
 
     private void VeMenuNut(int id)
     {
         const float rongKhung = 600f, rongNut = 520f, caoNut = 66f, khoang = 14f, dem = 36f;
-        const int soNut = 5;
+        int soNut = manHinh == ManHinh.TamDung ? 6 : 7;
         float hienKhung = Hien(.1f);
-        Rect khung = new Rect((KieuGiaoDien.Rong - rongKhung) * .5f, YKhung + (1f - hienKhung) * 30f, rongKhung, dem * 2f + soNut * caoNut + (soNut - 1) * khoang);
+        Rect khung = new Rect(XKhung(rongKhung), YKhung + (1f - hienKhung) * 30f, rongKhung, dem * 2f + soNut * caoNut + (soNut - 1) * khoang);
         GUI.color = new Color(MauVienXanh.r, MauVienXanh.g, MauVienXanh.b, .45f * hienKhung);
         GUI.Box(new Rect(khung.x - 22f, khung.y - 22f, khung.width + 44f, khung.height + 44f), GUIContent.none, kieuQuang); // quầng sáng quanh khung
         GUI.color = new Color(1f, 1f, 1f, hienKhung);
@@ -208,6 +239,7 @@ public class MenuGame : MonoBehaviour
         {
             if (NutMenu(Dong_(), "TIẾP TỤC", kieuNutVang, true)) Dong();
             if (NutMenu(Dong_(), "CÀI ĐẶT", kieuNutXanh, false)) { manHinhTruocCaiDat = manHinh; manHinh = ManHinh.CaiDat; }
+            if (NutMenu(Dong_(), "HƯỚNG DẪN & LUẬT CHƠI", kieuNutXanh, false)) MoHuongDan();
             if (NutMenu(Dong_(), "PHÍM ĐIỀU KHIỂN", kieuNutXanh, false)) manHinh = ManHinh.PhimDieuKhien;
             if (NutMenu(Dong_(), "VỀ MENU CHÍNH", kieuNutXanh, false))
                 HoiXacNhan(CanhBaoMatTienTrinh(), () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
@@ -219,8 +251,8 @@ public class MenuGame : MonoBehaviour
         SaveData du = SaveSystem.Doc();
         if (NutMenu(Dong_(), "CHƠI MỚI", kieuNutVang, true))
         {
-            if (du == null) BatDauMoi();
-            else HoiXacNhan("Chơi mới sẽ xóa bản lưu Ngày " + du.dayNumber + ". Tiếp tục?", BatDauMoi);
+            if (du == null) MoDatTen();
+            else HoiXacNhan("Chơi mới sẽ xóa bản lưu Ngày " + du.dayNumber + ". Tiếp tục?", MoDatTen);
         }
         Rect oTiepTuc = Dong_();
         if (du != null)
@@ -238,7 +270,9 @@ public class MenuGame : MonoBehaviour
             VeTamGiac(oTiepTuc, "TIẾP TỤC", kieuNutTat);
         }
         if (NutMenu(Dong_(), "CÀI ĐẶT", kieuNutXanh, false)) { manHinhTruocCaiDat = manHinh; manHinh = ManHinh.CaiDat; }
+        if (NutMenu(Dong_(), "HƯỚNG DẪN & LUẬT CHƠI", kieuNutXanh, false)) MoHuongDan();
         if (NutMenu(Dong_(), "PHÍM ĐIỀU KHIỂN", kieuNutXanh, false)) manHinh = ManHinh.PhimDieuKhien;
+        if (NutMenu(Dong_(), "CREDITS", kieuNutXanh, false)) manHinh = ManHinh.Credits;
         if (NutMenu(Dong_(), "THOÁT", kieuNutDo, false)) Thoat();
         GUI.color = Color.white;
     }
@@ -284,24 +318,28 @@ public class MenuGame : MonoBehaviour
 
     private void TaoKieuMenu()
     {
-        if (kieuNutVang != null) return;
+        if (kieuNutVang != null && kieuTenTraiCam != null) return;
         Font f = KieuGiaoDien.Font;
         kieuTenGame = new GUIStyle { font = f, fontSize = 100, alignment = TextAnchor.MiddleCenter, wordWrap = false, richText = true, normal = { textColor = Color.white } };
-        kieuTenGameBong = new GUIStyle(kieuTenGame) { richText = false, normal = { textColor = new Color32(8, 30, 78, 255) } };
+        kieuTenGameBong = new GUIStyle(kieuTenGame) { richText = false, normal = { textColor = new Color32(10, 11, 14, 255) } };
         kieuNenTrang = new GUIStyle { normal = { background = TexBoGoc(Color.white, Color.white, 16f, 0f) }, border = new RectOffset(18, 18, 18, 18) };
         kieuVienTrang = new GUIStyle { normal = { background = TexBoGoc(Color.clear, Color.white, 18f, 3f) }, border = new RectOffset(20, 20, 20, 20) };
         kieuQuang = new GUIStyle { normal = { background = TexQuang() }, border = new RectOffset(30, 30, 30, 30) };
         texVienToi = TexVienToi();
+        texMoTrai = TexMoTrai();
+        kieuTenTrai = new GUIStyle(kieuTenGame) { alignment = TextAnchor.MiddleLeft, fontSize = 104 };
+        kieuTenTraiBong = new GUIStyle(kieuTenGameBong) { alignment = TextAnchor.MiddleLeft, fontSize = 104 };
+        kieuTenTraiCam = new GUIStyle(kieuTenTrai) { normal = { textColor = KieuGiaoDien.MauNhan } };
         kieuKhungMenu = new GUIStyle
         {
-            normal = { background = TexBoGoc(new Color32(13, 35, 70, 238), MauVienXanh, 22f, 3f), textColor = Color.white },
+            normal = { background = TexBoGoc(new Color32(24, 27, 32, 240), MauVienXanh, 22f, 3f), textColor = Color.white },
             border = new RectOffset(26, 26, 26, 26), padding = new RectOffset(20, 20, 16, 16)
         };
         kieuThanh = new GUIStyle { normal = { background = TexBoGoc(Color.white, Color.white, 4f, 0f, 16) }, border = new RectOffset(4, 4, 4, 4) };
-        kieuNutVang = TaoNutMenu(f, MauVangMenu, new Color32(11, 37, 69, 255));
-        kieuNutXanh = TaoNutMenu(f, new Color32(31, 111, 214, 255), Color.white);
-        kieuNutDo = TaoNutMenu(f, new Color32(214, 58, 58, 255), Color.white);
-        kieuNutTat = TaoNutMenu(f, new Color32(42, 66, 99, 255), new Color32(125, 144, 173, 255));
+        kieuNutVang = TaoNutMenu(f, MauVangMenu, new Color32(28, 22, 12, 255));
+        kieuNutXanh = TaoNutMenu(f, new Color32(38, 92, 120, 255), KieuGiaoDien.MauChu);
+        kieuNutDo = TaoNutMenu(f, new Color32(176, 64, 64, 255), KieuGiaoDien.MauChu);
+        kieuNutTat = TaoNutMenu(f, new Color32(44, 48, 56, 255), new Color32(120, 128, 140, 255));
         kieuNutTat.hover = kieuNutTat.active = kieuNutTat.normal;
         kieuNutVangNho = new GUIStyle(kieuNutVang) { fontSize = 22 };
         kieuNutXanhNho = new GUIStyle(kieuNutXanh) { fontSize = 22 };
@@ -357,6 +395,21 @@ public class MenuGame : MonoBehaviour
                 float a = 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) / dai);
                 tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
             }
+        tex.Apply();
+        texMenu.Add(tex);
+        return tex;
+    }
+
+    // Dải tối nằm ngang: đậm ở mép trái, trong suốt từ ~60% chiều rộng
+    private Texture2D TexMoTrai()
+    {
+        const int n = 256;
+        var tex = new Texture2D(n, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+        for (int x = 0; x < n; x++)
+        {
+            float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.15f, .6f, (x + .5f) / n));
+            tex.SetPixel(x, 0, new Color(MauNenToi.r, MauNenToi.g, MauNenToi.b, a * .78f));
+        }
         tex.Apply();
         texMenu.Add(tex);
         return tex;
@@ -445,6 +498,46 @@ public class MenuGame : MonoBehaviour
                 if (Nut(ref y, "QUAY LẠI")) manHinh = ManHinhGoc;
                 break;
 
+            case ManHinh.DatTen:
+                GUI.Label(new Rect(x, y, w, 50), "ĐẶT TÊN CỬA HÀNG", kieuTieuDe);
+                GUI.Label(new Rect(x, y + 56, w, 60), "Tên sẽ hiện trên biển hiệu trước cửa hàng.", kieuChu);
+                bool nhanEnter = Event.current.type == EventType.KeyDown &&
+                    (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
+                GUI.SetNextControlName("oTenCuaHang");
+                tenNhap = GUI.TextField(new Rect(x, y + 120, w, 66), tenNhap, QuanLyNgayMot.DoDaiTenToiDa, kieuONhap);
+                if (canFocusONhap) { canFocusONhap = false; GUI.FocusWindow(7071); GUI.FocusControl("oTenCuaHang"); }
+                GUI.Label(new Rect(x, y + 192, w, 30), "Để trống: \"" + QuanLyNgayMot.TenMacDinh + "\"", kieuChu);
+                GUI.Label(new Rect(x, y + 192, w, 30), tenNhap.Length + "/" + QuanLyNgayMot.DoDaiTenToiDa,
+                    new GUIStyle(kieuChu) { alignment = TextAnchor.UpperRight });
+                y += 250;
+                if (Nut(ref y, "BẮT ĐẦU", KieuGiaoDien.NutChinh) || nhanEnter) BatDauMoi();
+                if (Nut(ref y, "QUAY LẠI")) manHinh = ManHinhGoc;
+                break;
+
+            case ManHinh.Credits:
+                GUI.Label(new Rect(x, y, w, 50), "CREDITS", kieuTieuDe);
+                y += 80;
+                foreach (string[] tv in ThanhVien)
+                {
+                    GUI.Label(new Rect(x, y, w, 34), tv[0], kieuChu);
+                    GUI.Label(new Rect(x, y, w, 34), tv[1], new GUIStyle(kieuChu) { alignment = TextAnchor.UpperRight, normal = { textColor = KieuGiaoDien.MauChuPhu } });
+                    y += 44;
+                }
+                y = 410;
+                if (Nut(ref y, "QUAY LẠI")) manHinh = ManHinhGoc;
+                break;
+
+            case ManHinh.HuongDan:
+                GUI.Label(new Rect(x, y, w, 50), "HƯỚNG DẪN & LUẬT CHƠI", kieuTieuDe);
+                GUIStyle kieuHD = new GUIStyle(kieuChu) { richText = true, wordWrap = true, fontSize = 17 };
+                float caoNoiDung = kieuHD.CalcHeight(new GUIContent(NoiDungHuongDan()), w - 20f);
+                cuonHuongDan = GUI.BeginScrollView(new Rect(x, y + 60, w, 470), cuonHuongDan, new Rect(0, 0, w - 20f, caoNoiDung));
+                GUI.Label(new Rect(0, 0, w - 20f, caoNoiDung), NoiDungHuongDan(), kieuHD);
+                GUI.EndScrollView();
+                y = 560;
+                if (Nut(ref y, "QUAY LẠI")) manHinh = ManHinhGoc;
+                break;
+
             case ManHinh.XacNhan:
                 GUI.Label(new Rect(x, y, w, 50), "XÁC NHẬN", kieuTieuDe);
                 GUI.Label(new Rect(x, y + 60, w, 120), cauHoiXacNhan, kieuChu);
@@ -455,12 +548,72 @@ public class MenuGame : MonoBehaviour
         }
     }
 
+    // Tên thành viên và mã sinh viên hiện trên màn hình Credits
+    private static readonly string[][] ThanhVien =
+    {
+        new[] { "Đinh Ngọc Hải", "B23DCPT106" },
+        new[] { "Phạm Việt Hoàn", "B23DCPT137" },
+        new[] { "Nguyễn Đức Hoàng", "B23DCPT138" },
+        new[] { "Nguyễn Mạnh Tân", "B23DCPT281" },
+    };
+
+    private Vector2 cuonHuongDan;
+    private void MoHuongDan() { cuonHuongDan = Vector2.zero; manHinh = ManHinh.HuongDan; }
+
+    // Số liệu lấy thẳng từ EconomyManager để hướng dẫn luôn khớp luật đang chạy
+    private static string NoiDungHuongDan()
+    {
+        string T(long v) => EconomyManager.Tien(v);
+        string H(string s) => "<b><color=#FFB22E>" + s + "</color></b>";
+        string D(float v) => v.ToString("0.#").Replace('.', ','); // 1,5 điểm (kiểu Việt)
+        return
+            H("MỤC TIÊU") + "\n" +
+            "Đưa cửa hàng lên Cấp 3, trả hết nợ vay và có từ " + T(EconomyManager.TienThang) + " tiền mặt lúc chốt ngày để thắng.\n\n" +
+            H("MỘT NGÀY LÀM VIỆC") + "\n" +
+            "1. Đặt hàng ở máy tính (nhìn máy, nhấn F). Thùng hàng được giao trước cửa.\n" +
+            "2. Bê thùng (E), mở nắp và xếp từng món lên kệ (F, giữ chuột trái để xếp nhanh).\n" +
+            "3. Chỉnh giá bán bằng P, rồi nhấn O để mở cửa.\n" +
+            "4. Khách lấy hàng rồi xếp hàng ở quầy: đứng gần quầy nhấn Q để thanh toán.\n" +
+            "5. 20:00 đóng cửa, bảng tổng kết trừ tiền thuê và điện, nước, lương.\n\n" +
+            H("CẤP CỬA HÀNG") + "\n" +
+            "Doanh thu tích lũy " + T(EconomyManager.MocCap2) + " lên Cấp 2, " + T(EconomyManager.MocCap3) + " lên Cấp 3: mở khóa hàng mới, khách đông hơn.\n" +
+            "Chi phí mỗi tối (từ ngày 2): Cấp 1 " + T(EconomyManager.TienThue(1, 2) + EconomyManager.ChiPhiVanHanh(1, 2)) +
+            ", Cấp 2 " + T(EconomyManager.TienThue(2, 2) + EconomyManager.ChiPhiVanHanh(2, 2)) +
+            ", Cấp 3 " + T(EconomyManager.TienThue(3, 2) + EconomyManager.ChiPhiVanHanh(3, 2)) + ".\n\n" +
+            H("GIÁ BÁN VÀ KHÁCH HÀNG") + "\n" +
+            "• Giá đến 120% giá đề xuất: khách vui vẻ mua.\n" +
+            "• 120–150%: khách phân vân, một nửa bỏ lại món đó.\n" +
+            "• Trên 150%: khách tức giận bỏ về.\n" +
+            "Mỗi khách chỉ chờ ở quầy 45 giây.\n\n" +
+            H("ĐIỂM HÀNH VI") + "\n" +
+            "Bắt đầu với " + D(EconomyManager.DiemHanhViToiDa) + " điểm. Bị trừ khi:\n" +
+            "• Khách chờ thanh toán quá lâu và bỏ về: -" + D(EconomyManager.TruChoQuaLau) + " điểm.\n" +
+            "• Khách chê đắt (120–150%) nhưng vẫn mua: -" + D(EconomyManager.TruBanDat) + " điểm.\n" +
+            "• Khách vào mà kệ hết hàng, không mua được gì: -" + D(EconomyManager.TruKeTrong) + " điểm.\n" +
+            "Mỗi ngày bị trừ tối đa " + D(EconomyManager.TranTruDiemMoiNgay) + " điểm, qua đêm hồi +" + D(EconomyManager.HoiDiemMoiDem) + " điểm. " +
+            "Mua thêm ở máy tính, tab Ngân hàng: " + T(EconomyManager.GiaMotDiemHanhVi(1)) + " / " + T(EconomyManager.GiaMotDiemHanhVi(2)) + " / " + T(EconomyManager.GiaMotDiemHanhVi(3)) + " mỗi điểm theo cấp.\n\n" +
+            H("VAY NGÂN HÀNG") + "\n" +
+            "Máy tính, tab Ngân hàng: vay theo hạn mức của cấp, lãi " + (int)(EconomyManager.LaiSuat * 100) + "%, tự trả góp " + EconomyManager.SoKyTraGop + " tối liền. Trả hết mới vay tiếp được.\n\n" +
+            H("KHI NÀO THUA") + "\n" +
+            "• Số dư âm hai tối liền (được một ngày ân hạn).\n" +
+            "• Hết hàng, hết tiền và không vay được nữa.\n" +
+            "• Điểm hành vi về 0: bị thu hồi giấy phép kinh doanh.";
+    }
+
     private bool daVaoGame;
     private ManHinh ManHinhGoc => daVaoGame ? ManHinh.TamDung : ManHinh.MenuChinh;
+
+    private void MoDatTen()
+    {
+        tenNhap = "";
+        canFocusONhap = true;
+        manHinh = ManHinh.DatTen;
+    }
 
     private void BatDauMoi()
     {
         SaveSystem.Xoa();
+        QuanLyNgayMot.DatTenCuaHang(tenNhap);
         Dong();
     }
 
@@ -503,6 +656,16 @@ public class MenuGame : MonoBehaviour
         if (kieuChu != null && kieuNut == KieuGiaoDien.Nut) return; // style chung tạo lại sau khi đổi scene
         kieuChu = new GUIStyle(KieuGiaoDien.Chu) { alignment = TextAnchor.UpperLeft };
         kieuTieuDe = new GUIStyle(KieuGiaoDien.TieuDe) { fontSize = 30, wordWrap = false };
+        kieuONhap = new GUIStyle(GUI.skin.textField)
+        {
+            font = KieuGiaoDien.Font, fontSize = 30, alignment = TextAnchor.MiddleLeft,
+            border = new RectOffset(14, 14, 14, 14), padding = new RectOffset(20, 20, 6, 6)
+        };
+        Texture2D nenO = TexBoGoc(new Color32(12, 13, 16, 255), new Color32(90, 96, 108, 255), 12f, 2f);
+        Texture2D nenOChon = TexBoGoc(new Color32(12, 13, 16, 255), KieuGiaoDien.MauNhan, 12f, 2f);
+        kieuONhap.normal.background = kieuONhap.hover.background = nenO;
+        kieuONhap.focused.background = kieuONhap.onFocused.background = nenOChon;
+        kieuONhap.normal.textColor = kieuONhap.hover.textColor = kieuONhap.focused.textColor = KieuGiaoDien.MauChu;
         kieuTieuDe.normal.textColor = KieuGiaoDien.MauVang;
         kieuNut = KieuGiaoDien.Nut;
     }

@@ -26,8 +26,8 @@ public class QuanLyNhiemVu : MonoBehaviour
     public static QuanLyNhiemVu Instance { get; private set; }
 
     [Header("Thưởng mục tiêu (có thể chỉnh sau playtest)")]
-    [SerializeField, Min(0)] private long thuongMoiMucTieuNgayMot = 5000;
-    [SerializeField, Min(0)] private long thuongMoiMucTieuNgayHaiCapMot = 10000;
+    [SerializeField, Min(0)] private long thuongMoiMucTieuNgayMot = 25000;
+    [SerializeField, Range(0f, 1f)] private float tiLeThuongTheoTienThue = 0.2f; // mỗi mục tiêu = 20% tiền thuê; làm đủ 3 bù được 60% tiền thuê
 
     private readonly List<MucTieu> mucTieu = new();
     private int ngay = 1;
@@ -73,7 +73,7 @@ public class QuanLyNhiemVu : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current != null && Keyboard.current.jKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.jKey.wasPressedThisFrame && !MenuGame.DangMo) // gõ tên cửa hàng có chữ J
             dangMoBang = !dangMoBang;
         KieuGiaoDien.XCotPhim = dangMoBang ? 412f : 16f; // bảng rộng 380 ở x = 20
     }
@@ -100,9 +100,9 @@ public class QuanLyNhiemVu : MonoBehaviour
         }
 
         // GDD 5.4: từ ngày 2, mỗi nhóm (hàng hóa / khách hàng / kinh doanh) rút ngẫu nhiên một mục tiêu theo cấp và tình trạng cửa hàng
-        long thuong = thuongMoiMucTieuNgayHaiCapMot * capCuaHang;
+        long tienThue = EconomyManager.TienThue(capCuaHang, ngay);
+        long thuong = (long)(tienThue * tiLeThuongTheoTienThue) / 1000L * 1000L;
         int soMonTrenKe = TinhSoMonTrenKe();
-        long giaTriHangTrenKe = TinhGiaTriBanLeTrenKe();
 
         switch (Random.Range(0, 3))
         {
@@ -130,13 +130,14 @@ public class QuanLyNhiemVu : MonoBehaviour
         }
         else
         {
-            int choPhep = capCuaHang;
+            int choPhep = capCuaHang + 1;
             ThemMucTieu(LoaiMucTieu.GioiHanBoVe, "Phục vụ khách hàng",
                 $"Không để quá {choPhep} khách bỏ về (giá đắt / chờ lâu). Chấm khi chốt ngày.", choPhep, thuong);
         }
 
-        long mucDoanhThu = System.Math.Max(capCuaHang == 1 ? 150000L : capCuaHang == 2 ? 500000L : 900000L,
-            giaTriHangTrenKe / 3L / 10000L * 10000L);
+        // Theo sức bán: hôm qua bán được bao nhiêu thì hôm nay +10%, nhưng ít nhất đủ tiền thuê và không quá 3 lần tiền thuê
+        long doanhThuHomQua = EconomyManager.Instance != null ? EconomyManager.Instance.TongTheoNgay(ngay - 1, LoaiGiaoDich.BanHang) : 0;
+        long mucDoanhThu = System.Math.Clamp(doanhThuHomQua * 11L / 10L / 10000L * 10000L, tienThue, tienThue * 3L);
         ThemMucTieu(LoaiMucTieu.DoanhThu, "Hiệu quả kinh doanh",
             $"Đạt doanh thu bán hàng {Tien(mucDoanhThu)} trong ngày.", 0, thuong, mucDoanhThu);
     }
@@ -198,17 +199,6 @@ public class QuanLyNhiemVu : MonoBehaviour
     }
 
     public long TongThuongNgay => tongThuongNgay;
-
-    private static long TinhGiaTriBanLeTrenKe()
-    {
-        long tong = 0;
-        foreach (ODatHang slot in FindObjectsByType<ODatHang>())
-        {
-            if (slot == null || slot.SoLuongHienTai <= 0) continue;
-            tong += (long)slot.GiaBanLe * slot.SoLuongHienTai;
-        }
-        return tong;
-    }
 
     private static int TinhSoMonTrenKe()
     {

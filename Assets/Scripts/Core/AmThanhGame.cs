@@ -1,10 +1,10 @@
 using UnityEngine;
 
-public enum LoaiAmThanh { Beep, ThuTien, TuChoi, MoThung, DatHang, Chuong, ClickTien }
+public enum LoaiAmThanh { Beep, ThuTien, TuChoi, MoThung, DatHang, Chuong, ClickTien, QuetDo }
 
 /// <summary>
-/// SFX và nhạc nền Lo-fi (GDD mục 10). Dự án chưa có file âm thanh nên âm được tổng hợp bằng code lúc khởi động.
-/// shortcut: âm tổng hợp đơn giản, thay bằng AudioClip thật (kéo vào các field) khi nhóm có asset.
+/// SFX và nhạc nền (GDD mục 10). Mở thùng, thu tiền, quét đồ và nhạc nền lấy từ Resources/Sound; các âm còn lại tổng hợp bằng code.
+/// shortcut: các âm còn lại (beep, từ chối, chuông...) vẫn tổng hợp, thay bằng file thật khi nhóm có asset.
 /// </summary>
 public class AmThanhGame : MonoBehaviour
 {
@@ -45,7 +45,7 @@ public class AmThanhGame : MonoBehaviour
         nguonSfx.playOnAwake = false;
         nguonSfx.ignoreListenerPause = true; // menu tạm dừng vẫn có tiếng click
 
-        cacAm = new AudioClip[7];
+        cacAm = new AudioClip[System.Enum.GetValues(typeof(LoaiAmThanh)).Length];
         cacAm[(int)LoaiAmThanh.Beep] = TaoAm("beep", .09f, t => Song(2200f, t) * .5f);
         cacAm[(int)LoaiAmThanh.ThuTien] = TaoAm("thu_tien", .55f, t =>
             (Song(1318f, t) * Suy(t, 6f) + (t > .12f ? Song(1760f, t - .12f) * Suy(t - .12f, 5f) : 0f)) * .45f);
@@ -56,6 +56,12 @@ public class AmThanhGame : MonoBehaviour
             (Song(988f, t) + .6f * Song(1976f, t)) * .3f * Suy(t, 3.5f) +
             (t > .25f ? Song(784f, t - .25f) * .3f * Suy(t - .25f, 3.5f) : 0f));
         cacAm[(int)LoaiAmThanh.ClickTien] = TaoAm("click", .06f, t => (Random.value * 2f - 1f) * .3f * Suy(t, 60f));
+        cacAm[(int)LoaiAmThanh.QuetDo] = cacAm[(int)LoaiAmThanh.Beep];
+        // File thật trong Resources/Sound thay cho âm tổng hợp; thiếu file nào thì giữ âm tổng hợp của loại đó
+        DungFile(LoaiAmThanh.MoThung, "box");
+        DungFile(LoaiAmThanh.ThuTien, "cash");
+        DungFile(LoaiAmThanh.QuetDo, "scanner (mp3cut.net)");
+        if (nhacNen == null) nhacNen = Resources.Load<AudioClip>("Sound/Buy Something!");
 
         nguonNhac = gameObject.AddComponent<AudioSource>();
         nguonNhac.clip = nhacNen != null ? nhacNen : TaoNhacLofi();
@@ -63,6 +69,13 @@ public class AmThanhGame : MonoBehaviour
         nguonNhac.volume = AmLuongNhac;
         nguonNhac.ignoreListenerPause = true;
         nguonNhac.Play();
+    }
+
+    private void DungFile(LoaiAmThanh loai, string ten)
+    {
+        AudioClip clip = Resources.Load<AudioClip>("Sound/" + ten);
+        if (clip != null) cacAm[(int)loai] = clip;
+        else Debug.LogWarning("AmThanhGame: thiếu Resources/Sound/" + ten + ", dùng âm tổng hợp.");
     }
 
     private void OnDestroy()

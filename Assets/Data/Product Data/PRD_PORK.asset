@@ -21,8 +21,8 @@ MonoBehaviour:
   maSanPham: PRD_PORK
   tenSanPham: "Th\u1ECBt l\u1EE3n"
   nhom: 6
-  giaMoiThung: 540000
-  soLuongMoiThung: 6
+  giaMoiThung: 360000
+  soLuongMoiThung: 4
   giaBanLe: 140000
   capMoKhoa: 3
   model: {fileID: 2033710704755563105, guid: f21b7b42b569884418607f4a44ed856f, type: 3}
