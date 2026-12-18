@@ -110,7 +110,7 @@ public class CuaTuDong : MonoBehaviour
         if (thoiGianMoConLai > 0f)
             thoiGianMoConLai -= Time.deltaTime;
 
-        bool canMo = nguoiChoiGanCua || thoiGianMoConLai > 0f;
+        bool canMo = nguoiChoiGanCua || thoiGianMoConLai > 0f || CoKhachGanCua(viTriNgangCua);
         CapNhatVaCham(canMo);
         CapNhatVaChamCuaThuHai(canMo);
         if (dieuKhienNguoiChoi != null)
@@ -146,6 +146,20 @@ public class CuaTuDong : MonoBehaviour
                     gocDichThuHai, tocDoMoDong * Time.deltaTime);
             }
         }
+    }
+
+    private bool CoKhachGanCua(Vector2 viTriNgangCua)
+    {
+        var cacKhach = DayOneNpcBootstrap.Instance != null ? DayOneNpcBootstrap.Instance.ActiveCustomers : null;
+        if (cacKhach == null) return false;
+        float banKinhBinhPhuong = banKinhMoCua * banKinhMoCua;
+        for (int i = 0; i < cacKhach.Count; i++)
+        {
+            if (cacKhach[i] == null) continue;
+            Vector3 p = cacKhach[i].transform.position;
+            if ((new Vector2(p.x, p.z) - viTriNgangCua).sqrMagnitude <= banKinhBinhPhuong) return true;
+        }
+        return false;
     }
 
     private static Vector3 TinhTamCua(Collider[] cacCollider, Vector3 viTriMacDinh)

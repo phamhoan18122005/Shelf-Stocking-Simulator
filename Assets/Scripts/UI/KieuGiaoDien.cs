@@ -34,6 +34,8 @@ public static class KieuGiaoDien
     private static int khungCot = -1;
     private static EventType suKienCot;
     private static float yCot;
+    /// <summary>Mép trái cột phím tắt; bảng mục tiêu mở rộng đẩy cột sang phải để không đè lên nhau.</summary>
+    public static float XCotPhim = 16f;
 
     public static float TiLe => Mathf.Clamp(Screen.height / 1080f, .6f, 2f);
     public static float Rong => Screen.width / TiLe;
@@ -105,10 +107,10 @@ public static class KieuGiaoDien
         for (int i = 0; i + 1 < cap.Length; i += 2)
             rong = Mathf.Max(rong, Mathf.Max(30f, NhanPhim.CalcSize(new GUIContent(cap[i])).x + 12f) + Chu.CalcSize(new GUIContent(cap[i + 1])).x + 14f);
         float cao = cap.Length / 2 * 40f + 14f;
-        GUI.Box(new Rect(16f, yCot, rong + 28f, cao), GUIContent.none, Panel);
+        GUI.Box(new Rect(XCotPhim, yCot, rong + 28f, cao), GUIContent.none, Panel);
         float y = yCot + 8f;
         for (int i = 0; i + 1 < cap.Length; i += 2, y += 40f)
-            VePhim(30f, y, cap[i], cap[i + 1]);
+            VePhim(XCotPhim + 14f, y, cap[i], cap[i + 1]);
         yCot += cao + 10f;
     }
 

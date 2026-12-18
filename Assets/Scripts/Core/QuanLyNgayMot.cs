@@ -33,6 +33,7 @@ public class QuanLyNgayMot : MonoBehaviour
     [SerializeField] private Transform diemThuNgan;
     [SerializeField] private CuaTuDong cuaTuDong;
     [SerializeField] private Light matTroi;
+    [SerializeField] private float khoangCachThanhToan = 3f; // người chơi phải đứng trong bán kính này quanh khách ở quầy mới bấm Q được
 
     private int soDu;
     private int chiPhiNhapHang;
@@ -57,6 +58,7 @@ public class QuanLyNgayMot : MonoBehaviour
     private int tienKhachNpcDua;
     private int tienDaThoiNpc;
     private long tongHoaDonNpc;
+    private Vector2 cuonHoaDonNpc;
     private readonly Dictionary<NPCCartItem, int> daQuetNpc = new Dictionary<NPCCartItem, int>(); // GDD: quét từng món
     private bool dangChinhGia;
     private string chuoiGia = "";
@@ -64,6 +66,7 @@ public class QuanLyNgayMot : MonoBehaviour
     private ODatHang oDangChinhGia;
     private int giaDangChinh;
     private FirstPersonController dieuKhienNguoiChoi;
+    private ItemPickUp nhatDo;
     private bool daThanhToanThue;
     private bool dangChoKhachKetThucNgay;
     private int ngayHienTai = 1;
@@ -74,6 +77,8 @@ public class QuanLyNgayMot : MonoBehaviour
     private Texture2D invoiceAccentTexture;
     private Texture2D invoiceButtonTexture;
     private Texture2D invoiceButtonHoverTexture;
+    private Texture2D invoiceConfirmTexture;
+    private GUIStyle invoiceConfirmStyle;
     private GUIStyle invoicePanelStyle;
     private GUIStyle invoiceCardStyle;
     private GUIStyle invoiceHeadingStyle;
@@ -165,6 +170,7 @@ public class QuanLyNgayMot : MonoBehaviour
         }
         if (Camera.main != null)
             dieuKhienNguoiChoi = Camera.main.GetComponentInParent<FirstPersonController>();
+        nhatDo = FindAnyObjectByType<ItemPickUp>();
     }
 
     private void GhiKhachBoVe()
@@ -181,6 +187,7 @@ public class QuanLyNgayMot : MonoBehaviour
         Destroy(invoiceAccentTexture);
         Destroy(invoiceButtonTexture);
         Destroy(invoiceButtonHoverTexture);
+        Destroy(invoiceConfirmTexture);
     }
 
     public static QuanLyNgayMot DamBaoTonTai()
@@ -363,7 +370,6 @@ public class QuanLyNgayMot : MonoBehaviour
         if (EconomyManager.Instance != null) EconomyManager.Instance.Ngay = ngayHienTai;
         if (GameManager.Instance != null) GameManager.Instance.DatTrangThai(TrangThaiGame.DayRunning);
         CapNhatMatTroi();
-        if (cuaTuDong != null) cuaTuDong.MoTamThoi(600f);
         DayOneNpcBootstrap.Instance?.StartDayOneCustomers();
         AmThanhGame.Phat(LoaiAmThanh.Chuong);
         thongBao = "Cửa hàng đã mở. Khách sẽ chọn mặt hàng trên kệ; theo dõi hàng và mục tiêu.";
@@ -388,6 +394,16 @@ public class QuanLyNgayMot : MonoBehaviour
             !customer.IsWaitingForPlayerCheckout || customer.ShoppingCart == null ||
             customer.ShoppingCart.IsEmpty)
             return;
+        if (!GanKhachOQuay(customer))
+        {
+            BaoLoi("Hãy đến gần quầy thu ngân để thanh toán.");
+            return;
+        }
+        if (DangCamDo())
+        {
+            BaoLoi("Hãy đặt đồ đang cầm xuống trước khi thanh toán.");
+            return;
+        }
 
         khachNpcDangThanhToan = customer;
         customer.BatDauQuet();
@@ -395,12 +411,25 @@ public class QuanLyNgayMot : MonoBehaviour
         tienKhachNpcDua = Mathf.Max(0, Mathf.CeilToInt(tongHoaDonNpc / 50000f) * 50000);
         tienDaThoiNpc = 0;
         daQuetNpc.Clear();
+        cuonHoaDonNpc = Vector2.zero;
         dangMoHoaDon = true;
         trangThai = TrangThaiNgay.DangThanhToan;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         if (dieuKhienNguoiChoi != null) dieuKhienNguoiChoi.SetInputEnabled(false);
     }
+
+    private bool GanKhachOQuay(CustomerAI customer)
+    {
+        Transform nguoiChoi = dieuKhienNguoiChoi != null ? dieuKhienNguoiChoi.transform
+            : Camera.main != null ? Camera.main.transform : null;
+        if (nguoiChoi == null) return false;
+        Vector3 lech = nguoiChoi.position - customer.transform.position;
+        lech.y = 0f;
+        return lech.sqrMagnitude <= khoangCachThanhToan * khoangCachThanhToan;
+    }
+
+    private bool DangCamDo() => nhatDo != null && nhatDo.DangCamVat || QuanLyKe.DangDiChuyenKe;
 
     private void ThemTienThoiNpc(int menhGia)
     {
@@ -1043,9 +1072,18 @@ public class QuanLyNgayMot : MonoBehaviour
         if (trangThai == TrangThaiNgay.DangMoCua && khachDenQuay != null &&
             khachDenQuay.IsWaitingForPlayerCheckout)
         {
-            GUIStyle nhay = new GUIStyle(KieuGiaoDien.NutChinh) { fontSize = 24 };
-            Rect r = new Rect(rong * .5f - 260f, cao - 215f, 520f, 56f);
-            if (GUI.Button(r, "[Q]  THANH TOÁN CHO KHÁCH Ở QUẦY", nhay)) ThuMoHoaDonNpc();
+            Rect r = new Rect(rong * .5f - 300f, cao - 215f, 600f, 56f);
+            if (!GanKhachOQuay(khachDenQuay) || DangCamDo())
+            {
+                GUIStyle nhac = new GUIStyle(KieuGiaoDien.Chu) { alignment = TextAnchor.MiddleCenter, fontSize = 20 };
+                GUI.Box(r, GUIContent.none, KieuGiaoDien.Panel);
+                GUI.Label(r, DangCamDo() ? "Đặt đồ đang cầm xuống để thanh toán" : "Khách đang chờ ở quầy thu ngân", nhac);
+            }
+            else
+            {
+                GUIStyle nhay = new GUIStyle(KieuGiaoDien.NutChinh) { fontSize = 24 };
+                if (GUI.Button(r, "[Q]  THANH TOÁN CHO KHÁCH Ở QUẦY", nhay)) ThuMoHoaDonNpc();
+            }
         }
         else if (DangNhinOCoHang(out ODatHang o))
             KieuGiaoDien.VeDongPhim("P", "Chỉnh giá (" + Tien(o.GiaBanLe) + ")", "J", "Mục tiêu");
@@ -1117,121 +1155,141 @@ public class QuanLyNgayMot : MonoBehaviour
         if (khachNpcDangThanhToan == null || khachNpcDangThanhToan.ShoppingCart == null) return;
         TaoStyleHoaDonNeuCan();
         NPCCart cart = khachNpcDangThanhToan.ShoppingCart;
-        float width = Mathf.Min(900f, KieuGiaoDien.Rong - 40f);
-        float height = 590f;
+        VeNenToi(.6f);
+        float width = Mathf.Min(1280f, KieuGiaoDien.Rong - 80f);
+        float height = Mathf.Min(880f, KieuGiaoDien.Cao - 60f);
+        float k = height / 590f; // bố cục gốc thiết kế cho cao 590, nhân theo tỉ lệ để phóng to
         Rect panel = new Rect((KieuGiaoDien.Rong - width) * .5f, (KieuGiaoDien.Cao - height) * .5f, width, height);
-        GUI.Box(panel, GUIContent.none, invoicePanelStyle);
-        GUI.DrawTexture(new Rect(panel.x + 18f, panel.y + 18f, 5f, height - 36f), invoiceAccentTexture);
-        GUI.Label(new Rect(panel.x + 32f, panel.y + 20f, width - 64f, 38f), "THANH TOÁN ĐƠN HÀNG", invoiceHeadingStyle);
-        GUI.Label(new Rect(panel.x + 34f, panel.y + 61f, width - 68f, 28f), "Khách: " + khachNpcDangThanhToan.name, invoiceLabelStyle);
-        GUI.Box(new Rect(panel.x + 28f, panel.y + 91f, width - 56f, 190f), GUIContent.none, invoiceCardStyle);
-        GUI.Label(new Rect(panel.x + 42f, panel.y + 100f, width * .4f, 30f), "Mặt hàng", invoiceLabelStyle);
-        GUI.Label(new Rect(panel.x + width * .46f, panel.y + 100f, width * .14f, 30f), "Quét", invoiceLabelStyle);
-        GUI.Label(new Rect(panel.x + width * .61f, panel.y + 100f, width * .17f, 30f), "Đơn giá", invoiceLabelStyle);
-        GUI.Label(new Rect(panel.x + width * .8f, panel.y + 100f, width * .18f, 30f), "Thành tiền", invoiceLabelStyle);
+        float x0 = panel.x, y0 = panel.y;
 
-        float rowY = panel.y + 138f;
+        GUI.Box(panel, GUIContent.none, invoicePanelStyle);
+        GUI.DrawTexture(new Rect(x0, y0, width, 56f * k), invoiceAccentTexture); // thanh tiêu đề xanh như máy tính
+        GUI.Label(new Rect(x0 + 32f, y0, width - 64f, 56f * k), "THANH TOÁN ĐƠN HÀNG", invoiceHeadingStyle);
+        GUI.Label(new Rect(x0 + 34f, y0 + 60f * k, width - 68f, 28f * k), "Khách: " + khachNpcDangThanhToan.name, invoiceLabelStyle);
+
+        GUI.Box(new Rect(x0 + 28f, y0 + 91f * k, width - 56f, 190f * k), GUIContent.none, invoiceCardStyle);
+        GUI.Label(new Rect(x0 + 42f, y0 + 98f * k, width * .4f, 30f * k), "Mặt hàng", invoiceLabelStyle);
+        GUI.Label(new Rect(x0 + width * .46f, y0 + 98f * k, width * .14f, 30f * k), "Quét", invoiceLabelStyle);
+        GUI.Label(new Rect(x0 + width * .61f, y0 + 98f * k, width * .17f, 30f * k), "Đơn giá", invoiceLabelStyle);
+        GUI.Label(new Rect(x0 + width * .8f, y0 + 98f * k, width * .18f, 30f * k), "Thành tiền", invoiceLabelStyle);
+
+        // Danh sách món cuộn được (lăn chuột hoặc kéo thanh cuộn) để hóa đơn dài vẫn quét hết được
+        int soDong = 0;
+        foreach (NPCCartItem item in cart.CartItems)
+            if (item != null && item.product != null) soDong++;
+        Rect vungDanhSach = new Rect(x0 + 28f, y0 + 132f * k, width - 56f, 146f * k);
+        Rect noiDung = new Rect(0f, 0f, vungDanhSach.width - 24f, Mathf.Max(vungDanhSach.height, soDong * 34f * k));
+        cuonHoaDonNpc = GUI.BeginScrollView(vungDanhSach, cuonHoaDonNpc, noiDung, false, false);
+        float rowY = 0f;
+        float xl = -28f; // cột tính theo mép panel như hàng tiêu đề
         foreach (NPCCartItem item in cart.CartItems)
         {
             if (item == null || item.product == null) continue;
-            GUI.Label(new Rect(panel.x + 42f, rowY, width * .4f, 30f), item.product.TenSanPham, invoiceLabelStyle);
+            GUI.Label(new Rect(xl + 42f, rowY, width * .4f, 30f * k), item.product.TenSanPham, invoiceLabelStyle);
             daQuetNpc.TryGetValue(item, out int daQuet);
-            Rect oQuet = new Rect(panel.x + width * .46f, rowY, width * .14f, 30f);
+            Rect oQuet = new Rect(xl + width * .46f, rowY, width * .14f, 30f * k);
             if (daQuet < item.quantity)
             {
                 if (GUI.Button(oQuet, "Quét " + daQuet + "/" + item.quantity, invoiceButtonStyle)) QuetMotMonNpc(item);
             }
             else GUI.Label(oQuet, "Đã quét " + item.quantity, invoiceLabelStyle);
-            GUI.Label(new Rect(panel.x + width * .61f, rowY, width * .17f, 30f), Tien(item.unitPrice), invoiceLabelStyle);
-            GUI.Label(new Rect(panel.x + width * .8f, rowY, width * .18f, 30f), Tien(item.TotalPrice), invoiceLabelStyle);
-            rowY += 34f;
+            GUI.Label(new Rect(xl + width * .61f, rowY, width * .17f, 30f * k), Tien(item.unitPrice), invoiceLabelStyle);
+            GUI.Label(new Rect(xl + width * .8f, rowY, width * .18f - 24f, 30f * k), Tien(item.TotalPrice), invoiceLabelStyle);
+            rowY += 34f * k;
         }
+        GUI.EndScrollView();
 
         long changeLong = Math.Max(0L, (long)tienKhachNpcDua - tongHoaDonNpc);
         int changeDue = (int)Math.Min(changeLong, int.MaxValue);
-        GUI.Box(new Rect(panel.x + 28f, panel.y + 288f, width - 56f, 108f), GUIContent.none, invoiceCardStyle);
+        GUI.Box(new Rect(x0 + 28f, y0 + 288f * k, width - 56f, 108f * k), GUIContent.none, invoiceCardStyle);
         bool daQuetHet = DaQuetHetNpc();
         if (!daQuetHet)
         {
-            GUI.Label(new Rect(panel.x + 44f, panel.y + 296f, width - 88f, 32f), "CẦN THU: " + Tien(TongDaQuetNpc()), invoiceMoneyStyle);
-            GUI.Label(new Rect(panel.x + 44f, panel.y + 330f, width - 88f, 28f), "Bấm Quét từng món, quét xong khách mới đưa tiền.", invoiceLabelStyle);
+            GUI.Label(new Rect(x0 + 44f, y0 + 294f * k, width - 88f, 32f * k), "CẦN THU: " + Tien(TongDaQuetNpc()), invoiceMoneyStyle);
+            GUI.Label(new Rect(x0 + 44f, y0 + 328f * k, width - 88f, 28f * k), "Bấm Quét từng món, quét xong khách mới đưa tiền.", invoiceLabelStyle);
         }
         else
         {
-            GUI.Label(new Rect(panel.x + 44f, panel.y + 296f, width - 88f, 32f), "CẦN THU: " + Tien(tongHoaDonNpc), invoiceMoneyStyle);
-            GUI.Label(new Rect(panel.x + 44f, panel.y + 330f, width - 88f, 28f), "Khách đưa: " + Tien(tienKhachNpcDua), invoiceLabelStyle);
-            GUI.Label(new Rect(panel.x + 44f, panel.y + 360f, width - 88f, 30f), "Tiền thối cần trả: " + Tien(changeDue) + "    |    Đã chọn: " + Tien(tienDaThoiNpc), invoiceMoneyStyle);
+            GUI.Label(new Rect(x0 + 44f, y0 + 294f * k, width - 88f, 32f * k), "CẦN THU: " + Tien(tongHoaDonNpc), invoiceMoneyStyle);
+            GUI.Label(new Rect(x0 + 44f, y0 + 328f * k, width - 88f, 28f * k), "Khách đưa: " + Tien(tienKhachNpcDua), invoiceLabelStyle);
+            GUI.Label(new Rect(x0 + 44f, y0 + 358f * k, width - 88f, 30f * k), "Tiền thối cần trả: " + Tien(changeDue) + "    |    Đã chọn: " + Tien(tienDaThoiNpc), invoiceMoneyStyle);
         }
         GUI.enabled = daQuetHet;
 
         int[] denominations = { 1000, 2000, 5000, 10000, 20000, 50000, 100000 };
+        float buttonWidth = (width - 80f) / 4f;
         for (int i = 0; i < denominations.Length; i++)
         {
-            int column = i % 4;
-            int row = i / 4;
-            float buttonWidth = (width - 80f) / 4f;
-            Rect button = new Rect(panel.x + 28f + column * (buttonWidth + 8f), panel.y + 410f + row * 48f, buttonWidth, 40f);
+            Rect button = new Rect(x0 + 28f + i % 4 * (buttonWidth + 8f), y0 + (408f + i / 4 * 48f) * k, buttonWidth, 40f * k);
             if (GUI.Button(button, "+ " + Tien(denominations[i]), invoiceButtonStyle)) ThemTienThoiNpc(denominations[i]);
         }
 
-        if (GUI.Button(new Rect(panel.x + 28f, panel.y + 512f, width * .22f, 48f), "Xóa tiền thối", invoiceButtonStyle)) tienDaThoiNpc = 0;
-        if (GUI.Button(new Rect(panel.x + width * .27f, panel.y + 512f, width * .42f, 48f), "XÁC NHẬN  [ENTER]", invoiceButtonStyle)) HoanTatHoaDonNpc();
+        if (GUI.Button(new Rect(x0 + 28f, y0 + 512f * k, width * .22f, 48f * k), "Xóa tiền thối", invoiceButtonStyle)) tienDaThoiNpc = 0;
+        if (GUI.Button(new Rect(x0 + width * .27f, y0 + 512f * k, width * .42f, 48f * k), "XÁC NHẬN  [ENTER]", invoiceConfirmStyle)) HoanTatHoaDonNpc();
         GUI.enabled = true;
-        if (GUI.Button(new Rect(panel.x + width * .72f, panel.y + 512f, width * .25f, 48f), "ĐÓNG  [ESC]", invoiceButtonStyle)) DongHoaDonNpc();
+        if (GUI.Button(new Rect(x0 + width * .72f, y0 + 512f * k, width * .25f, 48f * k), "ĐÓNG  [ESC]", invoiceButtonStyle)) DongHoaDonNpc();
     }
 
+    // Cùng bảng màu với màn hình máy tính (prefab ManagementScreen): nền xám sáng, tiêu đề xanh dương, nút xác nhận xanh lá
     private void TaoStyleHoaDonNeuCan()
     {
         if (invoicePanelStyle != null) return;
-        invoicePanelTexture = TaoTexture(new Color32(14, 25, 38, 250));
-        invoiceCardTexture = TaoTexture(new Color32(26, 43, 59, 255));
-        invoiceAccentTexture = TaoTexture(new Color32(72, 201, 190, 255));
-        invoiceButtonTexture = TaoTexture(new Color32(35, 91, 112, 255));
-        invoiceButtonHoverTexture = TaoTexture(new Color32(49, 125, 145, 255));
+        invoicePanelTexture = TaoTexture(new Color32(232, 237, 243, 255));
+        invoiceCardTexture = TaoTexture(new Color32(255, 255, 255, 255));
+        invoiceAccentTexture = TaoTexture(new Color32(28, 86, 170, 255));
+        invoiceButtonTexture = TaoTexture(new Color32(28, 86, 170, 255));
+        invoiceButtonHoverTexture = TaoTexture(new Color32(22, 70, 140, 255));
+        invoiceConfirmTexture = TaoTexture(new Color32(34, 160, 90, 255));
 
         KieuGiaoDien.TaoNeuCan();
         Font readableFont = KieuGiaoDien.Font;
+        Color chuToi = new Color32(28, 43, 57, 255);
         invoicePanelStyle = new GUIStyle(GUI.skin.box)
         {
-            normal = { background = invoicePanelTexture, textColor = Color.white },
-            border = new RectOffset(14, 14, 14, 14),
-            padding = new RectOffset(16, 16, 12, 12)
+            normal = { background = invoicePanelTexture, textColor = chuToi },
+            border = new RectOffset(4, 4, 4, 4)
         };
         invoiceCardStyle = new GUIStyle(GUI.skin.box)
         {
-            normal = { background = invoiceCardTexture, textColor = Color.white },
-            border = new RectOffset(10, 10, 10, 10)
+            normal = { background = invoiceCardTexture, textColor = chuToi },
+            border = new RectOffset(4, 4, 4, 4)
         };
         invoiceHeadingStyle = new GUIStyle(GUI.skin.label)
         {
             font = readableFont,
-            fontSize = 25,
+            fontSize = 34,
             fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter,
-            normal = { textColor = new Color32(120, 232, 220, 255) }
+            alignment = TextAnchor.MiddleLeft,
+            normal = { textColor = Color.white }
         };
         invoiceLabelStyle = new GUIStyle(GUI.skin.label)
         {
             font = readableFont,
-            fontSize = 18,
-            normal = { textColor = new Color32(236, 243, 248, 255) }
+            fontSize = 24,
+            alignment = TextAnchor.MiddleLeft,
+            normal = { textColor = chuToi }
         };
         invoiceMoneyStyle = new GUIStyle(invoiceLabelStyle)
         {
-            fontSize = 20,
+            fontSize = 27,
             fontStyle = FontStyle.Bold,
-            normal = { textColor = new Color32(255, 218, 120, 255) }
+            normal = { textColor = new Color32(28, 86, 170, 255) }
         };
         invoiceButtonStyle = new GUIStyle(GUI.skin.button)
         {
             font = readableFont,
-            fontSize = 17,
+            fontSize = 22,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter,
             normal = { background = invoiceButtonTexture, textColor = Color.white },
             hover = { background = invoiceButtonHoverTexture, textColor = Color.white },
-            active = { background = invoiceAccentTexture, textColor = Color.white },
+            active = { background = invoiceButtonHoverTexture, textColor = Color.white },
             padding = new RectOffset(8, 8, 6, 6)
+        };
+        invoiceConfirmStyle = new GUIStyle(invoiceButtonStyle)
+        {
+            normal = { background = invoiceConfirmTexture, textColor = Color.white },
+            hover = { background = invoiceConfirmTexture, textColor = new Color32(230, 255, 235, 255) }
         };
     }
 

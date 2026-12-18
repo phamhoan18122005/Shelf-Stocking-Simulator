@@ -33,6 +33,8 @@ public class QuanLyNhiemVu : MonoBehaviour
     private int ngay = 1;
     private int capCuaHang = 1;
     private bool dangMoBang; // mặc định gọn: chỉ hiện mục tiêu đang làm, J để mở cả danh sách
+    private Vector2 cuonBang;
+    private float caoNoiDung = 600f; // đo ở lần vẽ trước để bảng vừa khít nội dung
     private bool daTraThuong;
     private long tongThuongNgay;
     private string thongBaoHoanThanh;
@@ -63,6 +65,7 @@ public class QuanLyNhiemVu : MonoBehaviour
     private void OnDestroy()
     {
         CustomerAI.OnKhachBoVe -= GhiKhachBoVe;
+        KieuGiaoDien.XCotPhim = 16f;
         if (Instance == this) Instance = null;
         if (panelTexture != null) Destroy(panelTexture);
         if (cardTexture != null) Destroy(cardTexture);
@@ -72,6 +75,7 @@ public class QuanLyNhiemVu : MonoBehaviour
     {
         if (Keyboard.current != null && Keyboard.current.jKey.wasPressedThisFrame)
             dangMoBang = !dangMoBang;
+        KieuGiaoDien.XCotPhim = dangMoBang ? 412f : 16f; // bảng rộng 380 ở x = 20
     }
 
     public void BatDauNgay(int soNgay, int cap)
@@ -256,11 +260,13 @@ public class QuanLyNhiemVu : MonoBehaviour
             return;
         }
 
-        float panelHeight = ngay == 1 ? 560f : 470f;
+        // cao theo nội dung, tối đa tới đáy màn hình; dài hơn nữa thì cuộn
+        float panelHeight = Mathf.Min(caoNoiDung + 32f, KieuGiaoDien.Cao - top - 48f - 16f);
         if (GUI.Button(new Rect(x, top, width, 40f), "MỤC TIÊU NGÀY " + ngay + "      [J] Thu gọn", toggleStyle))
             dangMoBang = false;
         GUI.Box(new Rect(x, top + 48f, width, panelHeight), GUIContent.none, panelStyle);
         GUILayout.BeginArea(new Rect(x + 18f, top + 60f, width - 36f, panelHeight - 20f));
+        cuonBang = GUILayout.BeginScrollView(cuonBang, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
         GUILayout.Label(ngay == 1 ? "HƯỚNG DẪN NGÀY ĐẦU" : "MỤC TIÊU KINH DOANH", headingStyle);
         GUILayout.Label(ngay == 1
             ? "Làm quen với các thao tác chính của cửa hàng."
@@ -273,6 +279,8 @@ public class QuanLyNhiemVu : MonoBehaviour
         GUILayout.Label($"TIẾN ĐỘ  {xong}/{mucTieu.Count}", headingStyle);
         if (ngay > 1)
             GUILayout.Label("Thưởng được cộng vào tiền mặt khi chốt ngày.", instructionStyle);
+        if (Event.current.type == EventType.Repaint) caoNoiDung = GUILayoutUtility.GetLastRect().yMax;
+        GUILayout.EndScrollView();
         GUILayout.EndArea();
     }
 

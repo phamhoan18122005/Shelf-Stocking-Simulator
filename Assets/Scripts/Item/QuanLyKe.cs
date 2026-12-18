@@ -264,7 +264,7 @@ public class QuanLyKe : MonoBehaviour
     {
         if (sanCuaHang == null) return true;
         return Physics.Raycast(p + Vector3.up * .3f, Vector3.down, out RaycastHit hit, .6f, ~0, QueryTriggerInteraction.Ignore)
-            && hit.collider == sanCuaHang;
+            && hit.collider.gameObject == sanCuaHang.gameObject; // sàn có cả MeshCollider lẫn BoxCollider trùng nhau, tia trúng cái nào cũng được
     }
 
     // ---------------- Nhấc / đặt ----------------
@@ -326,7 +326,7 @@ public class QuanLyKe : MonoBehaviour
         p = new Vector3(Mathf.Round(p.x * 20f) / 20f, matSanY, Mathf.Round(p.z * 20f) / 20f);
         keDangCam.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, gocXoay, 0f));
 
-        hopLe = ChoTrong(keDangCam);
+        hopLe = ChoTrong(keDangCam, out string lyDo) || TimChoGan(keDangCam, p);
         keDangCam.ToMau(hopLe ? MauHopLe : MauSai);
 
         if (Mouse.current.leftButton.wasPressedThisFrame)
@@ -335,7 +335,7 @@ public class QuanLyKe : MonoBehaviour
             else
             {
                 AmThanhGame.Phat(LoaiAmThanh.TuChoi);
-                QuanLyNgayMot.Instance?.CapNhatThongBao("Không đặt được: kệ phải nằm trong cửa hàng, không chạm vật khác và phía trước còn chỗ cho khách.");
+                QuanLyNgayMot.Instance?.CapNhatThongBao("Không đặt được: " + lyDo);
             }
         }
         else if (Mouse.current.rightButton.wasPressedThisFrame && keMoi)
@@ -372,32 +372,66 @@ public class QuanLyKe : MonoBehaviour
         QuanLyNgayMot.Instance?.CapNhatThongBao(thongBao);
     }
 
+    // Chỗ nhắm bị chắn (thường do lấn vào tường vài cm) thì dò quanh tới 0,6 m theo 4 hướng để áp kệ sát tường / kệ bên cạnh.
+    // Chỉ dịch transform rồi kiểm tra bằng toán học (va chạm của kệ đang cầm đã tắt) nên không cần đồng bộ vật lý.
+    private static bool TimChoGan(KeHang ke, Vector3 p)
+    {
+        Vector3[] huong = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+        for (int buoc = 1; buoc <= 12; buoc++)
+            foreach (Vector3 h in huong)
+            {
+                ke.transform.position = p + h * (buoc * .05f);
+                if (ChoTrong(ke, out _)) return true;
+            }
+        ke.transform.position = p;
+        return false;
+    }
+
+    public static bool ChoTrong(KeHang ke) => ChoTrong(ke, out _);
+
     // Thân kệ không chạm gì (tường, quầy, kệ khác, người) và phía trước (cả sau nếu kệ đôi) còn 0,6 m cho khách đứng lấy hàng
-    public static bool ChoTrong(KeHang ke)
+    public static bool ChoTrong(KeHang ke, out string lyDo)
     {
         Vector3 kt = ke.KichThuoc;
         Transform t = ke.transform;
         // 4 góc chân kệ và chỗ khách đứng đều phải nằm trên sàn trong cửa hàng
+        lyDo = "chân kệ phải nằm trên sàn trong cửa hàng.";
         foreach (Vector3 diem in new[] {
             new Vector3(-kt.x * .5f, 0f, -kt.z * .5f), new Vector3(kt.x * .5f, 0f, -kt.z * .5f),
             new Vector3(-kt.x * .5f, 0f, kt.z * .5f), new Vector3(kt.x * .5f, 0f, kt.z * .5f) })
             if (!TrenSanCuaHang(t.TransformPoint(diem))) return false;
         Vector3 nuaThan = new Vector3(kt.x * .5f - .02f, kt.y * .5f - .06f, kt.z * .5f - .02f);
-        if (CoVatCan(ke, t.TransformPoint(new Vector3(0f, kt.y * .5f + .04f, 0f)), nuaThan, t.rotation)) return false;
+        Collider vat = VatCan(ke, t.TransformPoint(new Vector3(0f, kt.y * .5f + .04f, 0f)), nuaThan, t.rotation);
+        if (vat != null)
+        {
+            lyDo = "kệ đang chạm " + TenVatCan(vat) + ".";
+            return false;
+        }
         Vector3 nuaTruoc = new Vector3(kt.x * .5f - .1f, .7f, .3f);
+        lyDo = "mặt trước kệ cần 0,6 m trống cho khách đứng. Bấm R để xoay mặt trước ra lối đi.";
         foreach (float mat in ke.HaiMat ? new[] { 1f, -1f } : new[] { 1f })
         {
             if (!TrenSanCuaHang(t.TransformPoint(new Vector3(0f, 0f, mat * (kt.z * .5f + .6f))))) return false;
-            if (CoVatCan(ke, t.TransformPoint(new Vector3(0f, 1f, mat * (kt.z * .5f + .32f))), nuaTruoc, t.rotation)) return false;
+            if (VatCan(ke, t.TransformPoint(new Vector3(0f, 1f, mat * (kt.z * .5f + .32f))), nuaTruoc, t.rotation, true) != null) return false;
         }
+        lyDo = "";
         return true;
     }
 
-    private static bool CoVatCan(KeHang ke, Vector3 tam, Vector3 nua, Quaternion xoay)
+    private static string TenVatCan(Collider c)
+    {
+        KeHang ke = c.GetComponentInParent<KeHang>();
+        if (ke != null) return ke.Loai == "QUAY" ? "quầy thu ngân" : "kệ khác";
+        if (c is CharacterController) return "người chơi";
+        return c.GetComponentInParent<ThungHang>() != null ? "thùng hàng" : "tường hoặc đồ vật";
+    }
+
+    // boQuaNguoiChoi: người chơi đứng ở lối đi trước kệ lúc đặt không tính là vật cản, họ tự bước ra được
+    private static Collider VatCan(KeHang ke, Vector3 tam, Vector3 nua, Quaternion xoay, bool boQuaNguoiChoi = false)
     {
         foreach (Collider c in Physics.OverlapBox(tam, nua, xoay, ~0, QueryTriggerInteraction.Ignore))
-            if (!c.transform.IsChildOf(ke.transform)) return true;
-        return false;
+            if (!c.transform.IsChildOf(ke.transform) && !(boQuaNguoiChoi && c is CharacterController)) return c;
+        return null;
     }
 
     // ---------------- Gợi ý phím ----------------

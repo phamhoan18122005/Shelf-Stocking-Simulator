@@ -78,6 +78,7 @@ public class CustomerSpawner : MonoBehaviour
 
     public int TotalSpawnedCustomers => totalSpawnedCustomers;
     public int ActiveCustomerCount => activeCustomers.Count;
+    public IReadOnlyList<CustomerAI> ActiveCustomers => activeCustomers;
     public float SecondsUntilNextSpawn => isSpawning ? Mathf.Max(0f, nextSpawnTime - Time.time) : 0f;
     public bool IsSpawning => isSpawning;
     public string LastSpawnStatus => lastSpawnStatus;
@@ -274,6 +275,10 @@ public class CustomerSpawner : MonoBehaviour
         // Phan bo priority de han che un tac
         agent.avoidancePriority =
             Random.Range(30, 71);
+        // Khach di xuyen qua nhau va xuyen qua nguoi choi, khong day nhau; hang cho o quay da co diem dung rieng
+        agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+        foreach (Collider vaCham in customerObject.GetComponentsInChildren<Collider>())
+            vaCham.isTrigger = true;
 
         activeCustomers.Add(customer);
         lastSpawnStatus = customerObject.name + " da vao cua hang.";

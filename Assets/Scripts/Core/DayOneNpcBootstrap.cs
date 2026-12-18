@@ -131,6 +131,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
     }
 
     public int ActiveCustomerCount => spawner != null ? spawner.ActiveCustomerCount : 0;
+    public IReadOnlyList<CustomerAI> ActiveCustomers => spawner != null ? spawner.ActiveCustomers : null;
     public void StopDayCustomers() => spawner?.StopSpawning();
     public bool ResetDailyRun() => spawner == null || spawner.ResetDailyRun();
 
