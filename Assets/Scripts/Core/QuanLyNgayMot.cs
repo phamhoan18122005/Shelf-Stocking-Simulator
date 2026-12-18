@@ -27,7 +27,7 @@ public class QuanLyNgayMot : MonoBehaviour
 
     public static QuanLyNgayMot Instance { get; private set; }
 
-    [SerializeField] private int tienBanDau = 500000;
+    [SerializeField] private int tienBanDau = 800000;
     [SerializeField] private int tienThueNgayMot;
     [SerializeField] private Transform diemGiaoHang;
     [SerializeField] private Transform diemThuNgan;
@@ -435,7 +435,7 @@ public class QuanLyNgayMot : MonoBehaviour
         CapNhatMatTroi();
         DayOneNpcBootstrap.Instance?.StartDayOneCustomers();
         AmThanhGame.Phat(LoaiAmThanh.Chuong);
-        LuuGame(); // mốc lưu lúc mở cửa: thoát giữa ngày sẽ quay về đây, không bán lại được nửa ngày đã bán
+        LuuGame(); // tự lưu lúc mở cửa (thoát qua menu thì lưu lại đúng thời điểm thoát)
         thongBao = "Cửa hàng đã mở. Khách sẽ chọn mặt hàng trên kệ; theo dõi hàng và mục tiêu.";
     }
 
@@ -712,7 +712,7 @@ public class QuanLyNgayMot : MonoBehaviour
     {
         if (khachDangCho != null) return;
         Vector3 viTri = diemThuNgan != null ? diemThuNgan.position : ViTriMacDinhThuNgan();
-        GameObject doiTuongKhach = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        GameObject doiTuongKhach = ThungHang.TaoKhoi(PrimitiveType.Capsule);
         doiTuongKhach.name = "Khách hàng";
         doiTuongKhach.transform.position = viTri;
         doiTuongKhach.transform.localScale = new Vector3(.45f, .9f, .45f);
@@ -856,9 +856,8 @@ public class QuanLyNgayMot : MonoBehaviour
             SaveSystem.Xoa(); // đã thua thì không cho tải lại để né thua
             return;
         }
-        if (trangThai == TrangThaiNgay.ChuanBi) LuuGame();
-        else if (trangThai == TrangThaiNgay.TongKet) LuuGame(ngayHienTai + 1); // tiền đã chốt sổ, lưu như sáng hôm sau
-        // Đang mở cửa: giữ bản lưu lúc mở cửa (MoCuaHang)
+        if (trangThai == TrangThaiNgay.TongKet) LuuGame(ngayHienTai + 1); // tiền đã chốt sổ, lưu như sáng hôm sau
+        else LuuGame(); // chuẩn bị hoặc đang mở cửa: lưu đúng thời điểm này
     }
 
     private void LuuGame(int ngayLuu = 0)
@@ -881,6 +880,7 @@ public class QuanLyNgayMot : MonoBehaviour
             cacKe = QuanLyKe.Instance != null ? QuanLyKe.Instance.LuuCacKe() : new List<KeLuu>()
         };
         if (QuanLyKe.Instance != null && QuanLyKe.Instance.LuuQuay(out KeLuu quay)) { du.coQuay = true; du.quay = quay; }
+        if (ngayLuu <= 0) LuuTrangThaiTrongNgay(du);
         foreach (ODatHang o in FindObjectsByType<ODatHang>())
         {
             if (o.SoLuongHienTai <= 0 || string.IsNullOrEmpty(o.MaSanPham)) continue;
@@ -892,7 +892,7 @@ public class QuanLyNgayMot : MonoBehaviour
                 soLuong = o.SoLuongHienTai, giaVon = o.GiaVonMoiMon, giaBan = o.GiaBanLe
             });
         }
-        // shortcut: món đang cầm trên tay không được lưu; lưu lúc bắt đầu ngày nên thường tay đang trống
+        // shortcut: món đang cầm trên tay và hàng trong giỏ khách đang ở trong tiệm không được lưu; cần thì lưu thêm giỏ NPC
         foreach (ThungHang t in FindObjectsByType<ThungHang>())
         {
             if (t.SoLuongConLai <= 0) continue;
@@ -907,6 +907,54 @@ public class QuanLyNgayMot : MonoBehaviour
             foreach (ProductData p in db.TatCa)
                 if (p != null && p.GiaBanLe != p.GiaDeXuat) du.prices.Add(new GiaLuu { ma = p.MaSanPham, gia = p.GiaBanLe });
         SaveSystem.Luu(du);
+    }
+
+    private void LuuTrangThaiTrongNgay(SaveData du)
+    {
+        du.dangMoCua = trangThai == TrangThaiNgay.DangMoCua || trangThai == TrangThaiNgay.DangThanhToan;
+        du.thoiGianTrongNgay = thoiGianTrongNgay;
+        du.doanhThu = doanhThu;
+        du.chiPhiNhapHang = chiPhiNhapHang;
+        du.chiPhiMuaKe = chiPhiMuaKe;
+        du.tienVayNgay = tienVayNgay;
+        du.tienMuaDiemNgay = tienMuaDiemNgay;
+        du.soKhachDaThanhToan = soKhachDaThanhToan;
+        du.soKhachBoVe = soKhachBoVe;
+        du.tienThue = tienThueNgayMot;
+        du.daThanhToanThue = daThanhToanThue;
+        du.diemBiTruHomNay = EconomyManager.Instance != null ? EconomyManager.Instance.DiemBiTruHomNay : 0f;
+        du.mucTieuJson = QuanLyNhiemVu.Instance != null ? QuanLyNhiemVu.Instance.LuuTienDo() : null;
+        DayOneNpcBootstrap npc = DayOneNpcBootstrap.Instance;
+        if (du.dangMoCua && npc != null)
+        {
+            du.soKhachMucTieu = npc.SoKhachMucTieu;
+            du.soKhachDaVao = Mathf.Max(0, npc.SoKhachDaVao - npc.ActiveCustomerCount); // khách đang trong tiệm sẽ vào lại sau khi tải
+        }
+    }
+
+    private void TaiTrangThaiTrongNgay(SaveData du)
+    {
+        doanhThu = du.doanhThu;
+        chiPhiNhapHang = du.chiPhiNhapHang;
+        chiPhiMuaKe = du.chiPhiMuaKe;
+        tienVayNgay = du.tienVayNgay;
+        tienMuaDiemNgay = du.tienMuaDiemNgay;
+        soKhachDaThanhToan = du.soKhachDaThanhToan;
+        soKhachBoVe = du.soKhachBoVe;
+        tienThueNgayMot = du.tienThue;
+        daThanhToanThue = du.daThanhToanThue;
+        EconomyManager.Instance?.NapDiemBiTruHomNay(du.diemBiTruHomNay);
+        if (QuanLyNhiemVu.Instance != null && !QuanLyNhiemVu.Instance.NapTienDo(du.mucTieuJson, ngayHienTai, CapCuaHang))
+            QuanLyNhiemVu.Instance.BatDauNgay(ngayHienTai, CapCuaHang);
+        if (!du.dangMoCua) return;
+
+        trangThai = TrangThaiNgay.DangMoCua;
+        thoiGianTrongNgay = Mathf.Clamp(du.thoiGianTrongNgay, 0f, 480f);
+        dangChoKhachKetThucNgay = false;
+        hetNgay = false;
+        if (GameManager.Instance != null) GameManager.Instance.DatTrangThai(TrangThaiGame.DayRunning);
+        CapNhatMatTroi();
+        DayOneNpcBootstrap.Instance?.TiepTucNgayDaLuu(du.soKhachMucTieu, du.soKhachDaVao, thoiGianTrongNgay);
     }
 
     /// <summary>Menu chính gọi khi người chơi chọn Tiếp tục.</summary>
@@ -946,8 +994,10 @@ public class QuanLyNgayMot : MonoBehaviour
         if (db != null)
             foreach (GiaLuu g in du.prices) db.Lay(g.ma)?.SetRuntimeRetailPrice(g.gia);
 
-        QuanLyNhiemVu.Instance?.BatDauNgay(ngayHienTai, CapCuaHang);
-        thongBao = "Đã tải ngày " + ngayHienTai + ". Bổ sung hàng trước khi mở cửa.";
+        TaiTrangThaiTrongNgay(du);
+        thongBao = du.dangMoCua
+            ? "Đã tải Ngày " + ngayHienTai + " lúc " + GioTrongNgay() + ". Cửa hàng đang mở."
+            : "Đã tải ngày " + ngayHienTai + ". Bổ sung hàng trước khi mở cửa.";
         if (oKhongThay > 0) Debug.LogWarning("Tai game: " + oKhongThay + " o ke trong file luu khong con trong scene.", this);
     }
 
@@ -972,7 +1022,7 @@ public class QuanLyNgayMot : MonoBehaviour
 
     private static ThungHang TaoThung(string ma, string ten, int giaVon, int giaBan, int soLuong, Vector3 viTri, Quaternion xoay)
     {
-        GameObject thung = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject thung = ThungHang.TaoKhoi(PrimitiveType.Cube);
         thung.transform.SetPositionAndRotation(viTri, xoay);
         thung.transform.localScale = new Vector3(.4f, .32f, .32f);
         thung.layer = Mathf.Max(0, LayerMask.NameToLayer("TuongTac"));
@@ -1115,7 +1165,7 @@ public class QuanLyNgayMot : MonoBehaviour
         {
             for (int i = 0; i < Mathf.Max(0, matHang.soThung); i++)
             {
-                GameObject thung = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                GameObject thung = ThungHang.TaoKhoi(PrimitiveType.Cube);
                 thung.name = "Thung " + matHang.ten;
                 int cot = viTriThung % 3;
                 int hang = viTriThung / 3;

@@ -62,6 +62,17 @@ public class SaveData
     public List<OKeLuu> slots = new List<OKeLuu>();
     public List<ThungLuu> boxes = new List<ThungLuu>();
     public List<GiaLuu> prices = new List<GiaLuu>();
+
+    // Trạng thái trong ngày (lưu đúng thời điểm, kể cả lúc đang mở cửa). File lưu cũ không có: mặc định như sáng sớm.
+    public bool dangMoCua;
+    public float thoiGianTrongNgay;
+    public int doanhThu, chiPhiNhapHang, chiPhiMuaKe;
+    public long tienVayNgay, tienMuaDiemNgay;
+    public int soKhachDaThanhToan, soKhachBoVe, soKhachMucTieu, soKhachDaVao;
+    public int tienThue;
+    public bool daThanhToanThue;
+    public float diemBiTruHomNay;
+    public string mucTieuJson; // tiến độ mục tiêu trong ngày; trống = rút mục tiêu mới
 }
 
 /// <summary>Lưu / đọc JSON tại Application.persistentDataPath/savegame.json (GDD mục 12).</summary>

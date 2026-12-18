@@ -139,7 +139,7 @@ public class ThungHang : MonoBehaviour
             : string.IsNullOrEmpty(tenModel) ? null : Resources.Load<GameObject>("HangHoa/" + tenModel);
         GameObject mon = prefab != null
             ? Instantiate(prefab, transform, false)
-            : GameObject.CreatePrimitive(PrimitiveType.Cube);
+            : ThungHang.TaoKhoi(PrimitiveType.Cube);
 
         mon.name = tenSanPham;
         mon.transform.SetParent(transform, false);
@@ -176,6 +176,18 @@ public class ThungHang : MonoBehaviour
             colliderMoi.size = Vector3.one * .8f;
         }
         return mon;
+    }
+
+    private static Material vatLieuKhoi;
+
+    /// <summary>CreatePrimitive kèm vật liệu URP nằm trong Resources. Vật liệu mặc định của CreatePrimitive
+    /// không chắc có shader trong bản build nên khối hiện màu tím.</summary>
+    public static GameObject TaoKhoi(PrimitiveType loai)
+    {
+        GameObject khoi = GameObject.CreatePrimitive(loai);
+        if (vatLieuKhoi == null) vatLieuKhoi = Resources.Load<Material>("ShelfStocking/VatLieuKhoi");
+        if (vatLieuKhoi != null) khoi.GetComponent<Renderer>().sharedMaterial = vatLieuKhoi;
+        return khoi;
     }
 
     private static string TenModelTheoMa(string ma)
@@ -215,7 +227,7 @@ public class ThungHang : MonoBehaviour
 
     private void TaoTam(string ten, Vector3 viTri, Vector3 kichThuoc, Color mau, Transform cha = null)
     {
-        GameObject tam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject tam = ThungHang.TaoKhoi(PrimitiveType.Cube);
         tam.name = ten;
         tam.transform.SetParent(cha != null ? cha : transform, false);
         tam.transform.localPosition = viTri;

@@ -28,6 +28,9 @@ public class DayOneNpcBootstrap : MonoBehaviour
     }
     private string setupStatus = "Dang khoi tao NPC va du lieu cua hang.";
     public int SoKhachMucTieu { get; private set; } = 7;
+    private int daVaoTruocKhiTai; // khách đã vào trước lúc lưu giữa ngày (spawner đếm lại từ 0 sau khi tải)
+    /// <summary>Số khách đã vào tiệm hôm nay.</summary>
+    public int SoKhachDaVao => (spawner != null ? spawner.TotalSpawnedCustomers : 0) + daVaoTruocKhiTai;
     // Khách đến rải trong 80% đầu giờ mở cửa; phần còn lại để khách cuối kịp mua và thanh toán trước 20:00
     private const float TiLeGioDonKhach = 0.8f;
     private int gioToiThieu, gioToiDa;
@@ -104,7 +107,13 @@ public class DayOneNpcBootstrap : MonoBehaviour
         }
     }
 
-    public void StartDayOneCustomers()
+    public void StartDayOneCustomers() => BatDauKhachTrongNgay(0, 0, 0f);
+
+    /// <summary>Tải bản lưu giữa ngày: giữ số khách của ngày, chỉ cho phần khách còn lại vào trong thời gian còn lại.</summary>
+    public void TiepTucNgayDaLuu(int soKhachMucTieu, int daVao, float thoiGianDaQua) =>
+        BatDauKhachTrongNgay(Mathf.Max(1, soKhachMucTieu), daVao, thoiGianDaQua);
+
+    private void BatDauKhachTrongNgay(int soKhachCoDinh, int daVao, float thoiGianDaQua)
     {
         if (!ready || spawner == null) return;
         if (!spawner.ResetDailyRun())
@@ -118,15 +127,23 @@ public class DayOneNpcBootstrap : MonoBehaviour
         int maxCustomers = level == 1 ? 14 : level == 2 ? 17 : 16;
         int minBasket = level == 1 ? 2 : level == 2 ? 3 : 4;
         int maxBasket = level == 1 ? 4 : level == 2 ? 5 : 7;
-        int requestedCustomers = Random.Range(minCustomers, maxCustomers + 1);
+        int requestedCustomers = soKhachCoDinh > 0 ? soKhachCoDinh : Random.Range(minCustomers, maxCustomers + 1);
         gioToiThieu = minBasket;
         gioToiDa = maxBasket;
         SoKhachMucTieu = requestedCustomers; // cố định theo cấp; kệ thiếu hàng thì khách còn lại vào khi được bổ sung
+        daVaoTruocKhiTai = Mathf.Clamp(daVao, 0, requestedCustomers);
+        int conLai = requestedCustomers - daVaoTruocKhiTai;
+        float thoiGianDonKhach = 480f * TiLeGioDonKhach - thoiGianDaQua;
+        if (conLai <= 0 || thoiGianDonKhach <= 0f)
+        {
+            spawner.ReportStatus("Da du khach hom nay.");
+            return;
+        }
         // Nhịp đến tính theo số khách của ngày (không theo số đơn tạo được) để không có khoảng chờ dài
-        float averageSpawnGap = 480f / EconomyManager.TocDoNgay * TiLeGioDonKhach / requestedCustomers;
+        float averageSpawnGap = thoiGianDonKhach / EconomyManager.TocDoNgay / conLai;
         spawner.minSpawnInterval = Mathf.Max(2f, averageSpawnGap * 0.75f);
         spawner.maxSpawnInterval = averageSpawnGap * 1.25f;
-        List<CustomerSpawner.DayOneCustomerOrder> orders = BuildDayOneOrders(requestedCustomers, minBasket, maxBasket);
+        List<CustomerSpawner.DayOneCustomerOrder> orders = BuildDayOneOrders(conLai, minBasket, maxBasket);
         spawner.dayOneOrders = orders;
         spawner.maxTotalCustomers = orders.Count;
         if (orders.Count == 0)
@@ -146,7 +163,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
         QuanLyNgayMot ql = QuanLyNgayMot.Instance;
         if (ql == null || ql.TrangThaiHienTai != QuanLyNgayMot.TrangThaiNgay.DangMoCua) return;
         if (ql.ThoiGianTrongNgay >= 480f * TiLeGioDonKhach) return;
-        int conLai = SoKhachMucTieu - spawner.TotalSpawnedCustomers;
+        int conLai = SoKhachMucTieu - SoKhachDaVao;
         if (conLai <= 0 || spawner.dayOneOrders.Count != spawner.TotalSpawnedCustomers) return;
         List<CustomerSpawner.DayOneCustomerOrder> them = BuildDayOneOrders(conLai, gioToiThieu, gioToiDa, true);
         if (them.Count == 0) return;
@@ -338,14 +355,20 @@ public class DayOneNpcBootstrap : MonoBehaviour
             productShelves.Add(products[i], shelf);
         }
         CuaTuDong door = FindFirstObjectByType<CuaTuDong>();
-        Vector3 outsideDirection = door != null
-            ? Vector3.ProjectOnPlane(door.HuongRaNgoai, Vector3.up).normalized
-            : Vector3.back;
-        if (outsideDirection.sqrMagnitude < 0.001f) outsideDirection = Vector3.back;
         Vector3 doorPosition = door != null
             ? door.ViTriCua
             : shelfCenter + new Vector3(0f, 0f, -3.7f);
         doorPosition.y = 0f;
+        // Ra ngoài = vuông góc mặt tường chứa cửa, quay về phía xa kệ hàng
+        Vector3 outsideDirection = door != null
+            ? Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(door.TrucTruot, Vector3.up)).normalized
+            : Vector3.back;
+        if (outsideDirection.sqrMagnitude < 0.001f) outsideDirection = Vector3.back;
+        if (Vector3.Dot(outsideDirection, doorPosition - new Vector3(shelfCenter.x, 0f, shelfCenter.z)) < 0f)
+            outsideDirection = -outsideDirection;
+        Vector3 alongSidewalk = Vector3.Cross(Vector3.up, outsideDirection);
+        Vector3 sidewalk = doorPosition + outsideDirection * 2.5f; // giữa vỉa hè trước cửa
+        if (door != null) ChanMatTienNgoaiCua(systems.transform, doorPosition, outsideDirection, door.NuaKheCua);
         NPCDestinationPoint entrance = MakeDestination(systems.transform, "NPC Entrance", doorPosition - outsideDirection * 1.2f, NPCDestinationPoint.DestinationType.Entrance, null);
         Transform counter = GameObject.Find("quay")?.transform;
         Vector3 towardStore = Vector3.ProjectOnPlane(shelfCenter - (counter != null ? counter.position : shelfCenter), Vector3.up).normalized;
@@ -367,7 +390,8 @@ public class DayOneNpcBootstrap : MonoBehaviour
             checkoutLookPoint = lookObject.transform;
         }
         NPCDestinationPoint checkout = MakeDestination(systems.transform, "NPC Checkout", checkoutPosition, NPCDestinationPoint.DestinationType.Checkout, checkoutLookPoint);
-        NPCDestinationPoint exit = MakeDestination(systems.transform, "NPC Exit", doorPosition + outsideDirection * 1.2f, NPCDestinationPoint.DestinationType.Exit, null);
+        // Mua xong đi bộ dọc vỉa hè rồi mới biến mất, không biến mất ngay trước cửa
+        NPCDestinationPoint exit = MakeDestination(systems.transform, "NPC Exit", NavMeshGan(sidewalk + alongSidewalk * 6f), NPCDestinationPoint.DestinationType.Exit, null);
 
         GameObject queueObject = new GameObject("NPC Checkout Queue");
         queueObject.transform.SetParent(systems.transform);
@@ -395,10 +419,12 @@ public class DayOneNpcBootstrap : MonoBehaviour
             queue.waitingPoints.Add(waitingPoint);
         }
 
-        CustomerSpawnPoint spawnPoint = MakeSpawn(systems.transform, "NPC Spawn", doorPosition + outsideDirection * 2.5f);
+        // Khách xuất hiện ở hai đầu vỉa hè rồi đi bộ tới cửa
+        CustomerSpawnPoint spawnTrai = MakeSpawn(systems.transform, "NPC Spawn A", NavMeshGan(sidewalk - alongSidewalk * 6f));
+        CustomerSpawnPoint spawnPhai = MakeSpawn(systems.transform, "NPC Spawn B", NavMeshGan(sidewalk + alongSidewalk * 6f));
         spawner = systems.AddComponent<CustomerSpawner>();
         spawner.customerPrefab = customerPrefab;
-        spawner.spawnPoints = new List<CustomerSpawnPoint> { spawnPoint };
+        spawner.spawnPoints = new List<CustomerSpawnPoint> { spawnTrai, spawnPhai };
         spawner.entrancePoint = entrance;
         spawner.checkoutPoint = checkout;
         spawner.exitPoint = exit;
@@ -423,6 +449,28 @@ public class DayOneNpcBootstrap : MonoBehaviour
         destination.lookPoint = look;
         return destination;
     }
+
+    // NavMesh nướng sẵn không coi mặt tiền là vật cản nên khách đi xuyên tường.
+    // Khoét NavMesh dọc mặt tường hai bên cửa để đường đi trong/ngoài chỉ còn qua khe cửa.
+    private static void ChanMatTienNgoaiCua(Transform parent, Vector3 cua, Vector3 raNgoai, float nuaKhe)
+    {
+        const float dai = 40f; // phủ hết bề ngang NavMesh của cửa hàng
+        Vector3 doc = Vector3.Cross(Vector3.up, raNgoai);
+        for (int ben = -1; ben <= 1; ben += 2)
+        {
+            var chan = new GameObject("NavMesh Chan Mat Tien");
+            chan.transform.SetParent(parent);
+            // đặt lệch ra ngoài 0,35 m và mỏng: phần khoét nở thêm bán kính agent, đặt sát tường sẽ cắt mất lối đi ngay sau cửa
+            chan.transform.SetPositionAndRotation(cua + doc * ben * (nuaKhe + dai * .5f) + raNgoai * .35f + Vector3.up, Quaternion.LookRotation(raNgoai));
+            var vatCan = chan.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            vatCan.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+            vatCan.size = new Vector3(dai, 2f, .1f);
+            vatCan.carving = true;
+        }
+    }
+
+    private static Vector3 NavMeshGan(Vector3 p) =>
+        UnityEngine.AI.NavMesh.SamplePosition(p, out UnityEngine.AI.NavMeshHit hit, 2f, UnityEngine.AI.NavMesh.AllAreas) ? hit.position : p;
 
     private static CustomerSpawnPoint MakeSpawn(Transform parent, string name, Vector3 position)
     {
@@ -477,7 +525,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
         bool isOpen = manager != null && manager.TrangThaiHienTai == QuanLyNgayMot.TrangThaiNgay.DangMoCua;
         int served = manager != null ? manager.SoKhachDaThanhToan : 0;
         int target = Mathf.Max(SoKhachMucTieu, 0);
-        int spawned = spawner != null ? spawner.TotalSpawnedCustomers : 0;
+        int spawned = SoKhachDaVao;
         int active = spawner != null ? spawner.ActiveCustomerCount : 0;
 
         GUI.Label(new Rect(x, y, w, 28f), "KHÁCH HÔM NAY", heading);

@@ -1303,7 +1303,7 @@ public class CustomerAI : MonoBehaviour
             h.soLuong = TraVeKe(h);
             if (h.soLuong <= 0) continue;
             int thuTu = soThung++;
-            GameObject thung = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject thung = ThungHang.TaoKhoi(PrimitiveType.Cube);
             thung.transform.position = ban.position + Vector3.up * (0.5f + thuTu * 0.35f);
             thung.transform.localScale = new Vector3(.4f, .32f, .32f);
             thung.layer = Mathf.Max(0, LayerMask.NameToLayer("TuongTac"));
@@ -1371,14 +1371,28 @@ public class CustomerAI : MonoBehaviour
         BoVe("bi ket " + thoiGianKetToiDa + " giay");
     }
 
+    private SkinnedMeshRenderer[] hinhNpc;
+
+    // Đỉnh đầu theo mô hình đang hiện (mỗi mẫu NPC cao khác nhau); không tìm được thì coi như cao 1,8 m
+    private float DinhDau()
+    {
+        if (hinhNpc == null || hinhNpc.Length == 0) hinhNpc = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        float dinh = float.MinValue;
+        foreach (SkinnedMeshRenderer h in hinhNpc)
+            if (h != null && h.enabled && h.gameObject.activeInHierarchy) dinh = Mathf.Max(dinh, h.bounds.max.y);
+        return dinh > transform.position.y + .5f ? dinh : transform.position.y + 1.8f;
+    }
+
     private void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || MenuGame.DangMo) return;
+        if (Event.current.type != EventType.Repaint || MenuGame.DangMo || MayTinhTuongTac.NguoiChoiDangMoMayTinh) return;
         bool coBieuCam = Time.time < hetBieuCam;
         if (!DangChoTrongHang && !coBieuCam) return;
         Camera cam = Camera.main;
         if (cam == null) return;
-        Vector3 p = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.1f);
+        Vector3 viTriDau = transform.position;
+        viTriDau.y = DinhDau() + .12f;
+        Vector3 p = cam.WorldToScreenPoint(viTriDau);
         if (p.z <= 0f) return;
         if (coBieuCam)
         {

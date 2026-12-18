@@ -17,10 +17,10 @@ Game mô phỏng quản lý cửa hàng tạp hóa góc nhìn thứ nhất, làm
 
 | Hệ thống | Tóm tắt |
 |---|---|
-| Vốn | Bắt đầu với 500.000 đ. Chi phí mỗi tối tính từ ngày 2, tăng theo cấp cửa hàng. |
+| Vốn | Bắt đầu với 800.000 đ. Chi phí mỗi tối tính từ ngày 2, tăng theo cấp cửa hàng. |
 | Cấp cửa hàng | Doanh thu tích lũy đủ mốc thì lên Cấp 2, rồi Cấp 3: mở thêm hàng mới, khách đông hơn. |
 | Giá bán | Đến 120% giá đề xuất khách vui vẻ mua. Từ 120% đến 150% thì một nửa số khách bỏ món đó. Trên 150% khách bỏ về. |
-| Điểm hành vi | Có 5 điểm. Trừ 1 điểm khi khách chờ quá lâu, 0,5 điểm khi khách chê đắt nhưng vẫn mua, 1 điểm khi kệ trống. Mỗi ngày trừ tối đa 1,5 điểm, qua đêm hồi lại 1 điểm. Mua thêm điểm ở tab Ngân hàng. |
+| Điểm hành vi | Có 5 điểm. Trừ 1 điểm khi khách chờ quá lâu, 0,5 điểm khi khách chê đắt nhưng vẫn mua, 1 điểm khi kệ trống. Mỗi lần vi phạm đều bị trừ, qua đêm hồi lại 1 điểm. Mua thêm điểm ở tab Ngân hàng. |
 | Vay ngân hàng | Vay ở tab Ngân hàng trên máy tính: lãi 10%, tự trả góp trong 5 tối liền. |
 
 Có thể xem đầy đủ luật trong game: **Menu > Hướng dẫn & luật chơi**.

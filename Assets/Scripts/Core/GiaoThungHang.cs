@@ -39,7 +39,7 @@ public class GiaoThungHang : MonoBehaviour
         int tang = soDaGiao / 12;
         Vector3 lech = new Vector3((o % 3) * khoangCach, tang * 0.4f, (o / 3) * khoangCach);
 
-        var thung = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var thung = ThungHang.TaoKhoi(PrimitiveType.Cube);
         thung.transform.position = diemNhanHang.position + diemNhanHang.rotation * lech;
         thung.transform.localScale = new Vector3(0.4f, 0.32f, 0.32f);
         thung.layer = Mathf.Max(0, LayerMask.NameToLayer("TuongTac"));

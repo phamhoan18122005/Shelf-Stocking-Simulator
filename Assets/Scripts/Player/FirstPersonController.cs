@@ -26,6 +26,7 @@ public class FirstPersonController : MonoBehaviour
     private float gocCamera;
     private bool nhanDauVao = true;
     private bool dangDiQuaCua;
+    private CuaTuDong cuaDangQua;
 
     private void Awake()
     {
@@ -95,9 +96,12 @@ public class FirstPersonController : MonoBehaviour
         nhanDauVao = enabled;
     }
 
-    public void SetDoorPassThrough(bool enabled)
+    public bool DangDiQuaCua => dangDiQuaCua;
+
+    public void SetDoorPassThrough(bool enabled, CuaTuDong cua = null)
     {
         dangDiQuaCua = enabled;
+        cuaDangQua = enabled ? cua : null;
         if (dieuKhien == null) dieuKhien = GetComponent<CharacterController>();
         if (dieuKhien != null && dieuKhien.enabled == enabled)
             dieuKhien.enabled = !enabled;
@@ -138,7 +142,8 @@ public class FirstPersonController : MonoBehaviour
             // player only inside the door corridor, then restore CharacterController.
             vanTocDoi = 0f;
             huongDi.y = 0f;
-            transform.position += huongDi * Time.deltaTime;
+            Vector3 viTriMoi = transform.position + huongDi * Time.deltaTime;
+            transform.position = cuaDangQua != null ? cuaDangQua.GioiHanTrongKheCua(viTriMoi, dieuKhien.radius) : viTriMoi;
         }
         else
         {

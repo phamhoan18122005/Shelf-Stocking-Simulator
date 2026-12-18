@@ -591,7 +591,7 @@ public class MenuGame : MonoBehaviour
             "• Khách chờ thanh toán quá lâu và bỏ về: -" + D(EconomyManager.TruChoQuaLau) + " điểm.\n" +
             "• Khách chê đắt (120–150%) nhưng vẫn mua: -" + D(EconomyManager.TruBanDat) + " điểm.\n" +
             "• Khách vào mà kệ hết hàng, không mua được gì: -" + D(EconomyManager.TruKeTrong) + " điểm.\n" +
-            "Mỗi ngày bị trừ tối đa " + D(EconomyManager.TranTruDiemMoiNgay) + " điểm, qua đêm hồi +" + D(EconomyManager.HoiDiemMoiDem) + " điểm. " +
+            "Mỗi lần vi phạm đều bị trừ; qua đêm hồi +" + D(EconomyManager.HoiDiemMoiDem) + " điểm. " +
             "Mua thêm ở máy tính, tab Ngân hàng: " + T(EconomyManager.GiaMotDiemHanhVi(1)) + " / " + T(EconomyManager.GiaMotDiemHanhVi(2)) + " / " + T(EconomyManager.GiaMotDiemHanhVi(3)) + " mỗi điểm theo cấp.\n\n" +
             H("VAY NGÂN HÀNG") + "\n" +
             "Máy tính, tab Ngân hàng: vay theo hạn mức của cấp, lãi " + (int)(EconomyManager.LaiSuat * 100) + "%, tự trả góp " + EconomyManager.SoKyTraGop + " tối liền. Trả hết mới vay tiếp được.\n\n" +
@@ -633,7 +633,7 @@ public class MenuGame : MonoBehaviour
             case QuanLyNgayMot.TrangThaiNgay.TongKet:
                 return "Ngày " + ngay + " đã chốt sổ. Game sẽ lưu và lần sau chơi tiếp từ Ngày " + (ngay + 1) + ". Tiếp tục?";
             default:
-                return "Cửa hàng đang mở. Lần sau sẽ chơi lại Ngày " + ngay + " từ lúc mở cửa, phần bán hàng từ lúc đó sẽ mất. Tiếp tục?";
+                return "Cửa hàng đang mở. Game sẽ lưu đúng lúc này (giờ, tiền, hàng, khách đã phục vụ); khách đang trong tiệm sẽ quay lại sau. Tiếp tục?";
         }
     }
 

@@ -8,6 +8,7 @@ public class NhanGiaKe : MonoBehaviour
     private ODatHang[] cacO;
     private int phienBanKe = -1;
     private GUIStyle kieu;
+    private readonly GUIContent noiDung = new GUIContent();
 
     private void OnGUI()
     {
@@ -23,7 +24,7 @@ public class NhanGiaKe : MonoBehaviour
         if (kieu == null || kieu.normal.background == null)
         {
             KieuGiaoDien.TaoNeuCan();
-            kieu = new GUIStyle(KieuGiaoDien.NhanPhim) { fontSize = 14, border = new RectOffset(10, 10, 10, 10) };
+            kieu = new GUIStyle(KieuGiaoDien.NhanPhim) { fontSize = 14, border = new RectOffset(10, 10, 10, 10), wordWrap = false, clipping = TextClipping.Overflow };
         }
 
         Vector3 viTriCam = cam.transform.position;
@@ -35,7 +36,9 @@ public class NhanGiaKe : MonoBehaviour
             if ((viTri - viTriCam).sqrMagnitude > gioiHan) continue;
             Vector3 p = cam.WorldToScreenPoint(viTri);
             if (p.z <= 0f) continue;
-            GUI.Label(new Rect(p.x - 40f, Screen.height - p.y - 2f, 80f, 22f), o.GiaBanLe.ToString("N0") + "đ", kieu);
+            noiDung.text = o.GiaBanLe.ToString("N0") + "đ";
+            float rong = Mathf.Max(80f, kieu.CalcSize(noiDung).x + 16f); // giá dài thì nhãn giãn ra, không xuống dòng
+            GUI.Label(new Rect(p.x - rong * .5f, Screen.height - p.y - 2f, rong, 22f), noiDung, kieu);
         }
     }
 }

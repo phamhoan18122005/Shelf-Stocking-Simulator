@@ -6,6 +6,7 @@ public class QuanLyNhiemVu : MonoBehaviour
 {
     private enum LoaiMucTieu { DatHang, XepHang, DinhGia, PhucVuKhach, DoanhThu, GioiHanBoVe }
 
+    [System.Serializable]
     private sealed class MucTieu
     {
         public LoaiMucTieu loai;
@@ -185,6 +186,27 @@ public class QuanLyNhiemVu : MonoBehaviour
     // Compatibility with the existing stocking interaction.
     public void TangTienDo() => GhiXepHang();
     public void GiamTienDo() { }
+
+    [System.Serializable]
+    private sealed class DanhSachLuu { public List<MucTieu> ds = new(); }
+
+    /// <summary>Tiến độ mục tiêu hôm nay dưới dạng JSON để lưu giữa ngày.</summary>
+    public string LuuTienDo() => JsonUtility.ToJson(new DanhSachLuu { ds = mucTieu });
+
+    /// <summary>Nạp lại tiến độ đã lưu; false nếu không có dữ liệu (khi đó gọi BatDauNgay).</summary>
+    public bool NapTienDo(string json, int soNgay, int cap)
+    {
+        if (string.IsNullOrEmpty(json)) return false;
+        DanhSachLuu du = JsonUtility.FromJson<DanhSachLuu>(json);
+        if (du == null || du.ds == null || du.ds.Count == 0) return false;
+        ngay = Mathf.Max(1, soNgay);
+        capCuaHang = Mathf.Clamp(cap, 1, 3);
+        mucTieu.Clear();
+        mucTieu.AddRange(du.ds);
+        daTraThuong = false;
+        tongThuongNgay = 0;
+        return true;
+    }
 
     public long ChotVaTraThuongCuoiNgay()
     {

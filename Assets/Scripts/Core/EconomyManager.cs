@@ -18,7 +18,7 @@ public class EconomyManager : MonoBehaviour
 {
     public static EconomyManager Instance { get; private set; }
 
-    [SerializeField] private long tienKhoiDau = 500000;
+    [SerializeField] private long tienKhoiDau = 800000;
 
     // Chế độ test để lên cấp nhanh (mốc thấp, vốn nhiều, ngày x4); bật true chỉ khi cần thử nhanh
     public static readonly bool CheDoTest = false;
@@ -32,14 +32,13 @@ public class EconomyManager : MonoBehaviour
     public const int SoKyTraGop = 5;
     public const float LaiSuat = 0.10f;
     public static long HanMucVay(int cap) => cap >= 3 ? 1000000 : cap == 2 ? 500000 : 200000;
-    // Cân bằng (mô phỏng 10.000 lượt): vốn 500k + chi phí vận hành để người chơi kém có thể phá sản, người chơi khá vẫn thắng
+    // Cân bằng (mô phỏng 10.000 lượt): vốn 800k + chi phí vận hành để người chơi kém có thể phá sản, người chơi khá vẫn thắng
     public static long ChiPhiVanHanh(int cap, int ngay) => ngay <= 1 ? 0 : cap >= 3 ? 500000 : cap == 2 ? 200000 : 50000;
     public static long TienThue(int cap, int ngay) => ngay <= 1 ? 0 : cap >= 3 ? 630000 : cap == 2 ? 430000 : 140000;
 
     // Điểm hành vi (uy tín kinh doanh): 5 điểm, trừ khi phục vụ kém, về 0 là bị thu hồi giấy phép (thua).
-    // Mô phỏng: trừ không giới hạn thì người chơi khá cũng thua 76%; trần 1,5/ngày + hồi 1/đêm giữ khá luôn thắng, trung bình thua ~10%.
+    // Trừ theo từng lần vi phạm (không có trần mỗi ngày); qua đêm hồi 1 điểm.
     public const float DiemHanhViToiDa = 5f;
-    public const float TranTruDiemMoiNgay = 1.5f;
     public const float HoiDiemMoiDem = 1f;
     public const float TruChoQuaLau = 1f, TruBanDat = 0.5f, TruKeTrong = 1f;
     public static long GiaMotDiemHanhVi(int cap) => cap >= 3 ? 300000 : cap == 2 ? 200000 : 100000;
@@ -93,12 +92,13 @@ public class EconomyManager : MonoBehaviour
     }
 
     public void NapDiemHanhVi(float diem) => DiemHanhVi = Mathf.Clamp(diem, 0.5f, DiemHanhViToiDa);
+    public void NapDiemBiTruHomNay(float diem) => DiemBiTruHomNay = Mathf.Max(0f, diem);
 
-    /// <summary>Trừ điểm hành vi, tối đa TranTruDiemMoiNgay mỗi ngày; ngày 1 (làm quen) không xuống dưới 1.</summary>
+    /// <summary>Trừ điểm hành vi cho mỗi lần vi phạm; ngày 1 (làm quen) không xuống dưới 1.</summary>
     public void TruDiemHanhVi(float diem, string lyDo)
     {
         if (diem <= 0f || MatGiayPhep) return;
-        float duocTru = Mathf.Min(diem, TranTruDiemMoiNgay - DiemBiTruHomNay);
+        float duocTru = Mathf.Min(diem, DiemHanhVi - (Ngay <= 1 ? 1f : 0f));
         if (duocTru <= 0f) return;
         DiemBiTruHomNay += duocTru;
         DiemHanhVi = Mathf.Max(Ngay <= 1 ? 1f : 0f, DiemHanhVi - duocTru);
@@ -308,8 +308,8 @@ public class EconomyManager : MonoBehaviour
         float diemCu = DiemHanhVi, truCu = DiemBiTruHomNay; int ngayCu = Ngay;
         Ngay = 5; DiemHanhVi = 5f; DiemBiTruHomNay = 0f;
         TruDiemHanhVi(1f, "test"); TruDiemHanhVi(1f, "test");
-        Debug.Assert(Mathf.Approximately(DiemHanhVi, 3.5f), "Trần trừ 1,5 điểm/ngày sai: " + DiemHanhVi);
-        Debug.Assert(Mathf.Approximately(HoiDiemCuoiNgay(), 1f) && Mathf.Approximately(DiemHanhVi, 4.5f), "Hồi điểm sai");
+        Debug.Assert(Mathf.Approximately(DiemHanhVi, 3f) && Mathf.Approximately(DiemBiTruHomNay, 2f), "Mỗi lần vi phạm phải trừ đủ: " + DiemHanhVi);
+        Debug.Assert(Mathf.Approximately(HoiDiemCuoiNgay(), 1f) && Mathf.Approximately(DiemHanhVi, 4f), "Hồi điểm sai");
         Ngay = 1; DiemHanhVi = 1.5f; TruDiemHanhVi(1f, "test");
         Debug.Assert(Mathf.Approximately(DiemHanhVi, 1f), "Ngày 1 không được xuống dưới 1");
         DiemHanhVi = diemCu; DiemBiTruHomNay = truCu; Ngay = ngayCu;

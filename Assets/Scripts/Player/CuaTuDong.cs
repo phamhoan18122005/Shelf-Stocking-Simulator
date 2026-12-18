@@ -33,9 +33,10 @@ public class CuaTuDong : MonoBehaviour
     private Collider[] cacVaChamCuaThuHai;
     private bool[] trangThaiVaChamCuaThuHaiBanDau;
     private FirstPersonController dieuKhienNguoiChoi;
+    private CharacterController vaChamNguoiChoi;
     private Vector3 tamVungCua;
-    private float nuaChieuRongLoDi = 1.65f;
     private float khoangTruot = 1.5f;
+    private float nuaKheCua = 1f;
 
     public Vector3 HuongRaNgoai
     {
@@ -50,6 +51,10 @@ public class CuaTuDong : MonoBehaviour
     }
 
     public Vector3 ViTriCua => tamVungCua;
+    /// <summary>Trục hai cánh cửa trượt theo (nằm trong mặt tường).</summary>
+    public Vector3 TrucTruot => trucTruotCua;
+    /// <summary>Nửa bề rộng khe cửa khi mở hết.</summary>
+    public float NuaKheCua => nuaKheCua;
 
     private void Awake()
     {
@@ -82,7 +87,6 @@ public class CuaTuDong : MonoBehaviour
             khoangCachHaiCanh.y = 0f;
             if (khoangCachHaiCanh.sqrMagnitude > .01f)
                 trucTruotCua = khoangCachHaiCanh.normalized;
-            nuaChieuRongLoDi = Mathf.Max(nuaChieuRongLoDi, khoangCachHaiCanh.magnitude * .5f + .9f);
             tamVungCua = (tamCanhMot + tamCanhHai) * .5f;
         }
         else if (transform.parent != null)
@@ -94,6 +98,7 @@ public class CuaTuDong : MonoBehaviour
             Vector3 kt = hinhCanh.bounds.size;
             khoangTruot = Mathf.Abs(trucTruotCua.x) * kt.x + Mathf.Abs(trucTruotCua.z) * kt.z;
         }
+        nuaKheCua = canhCuaThuHai != null ? khoangTruot : khoangTruot * .5f; // mở hết thì khe = bề rộng các cánh
         TimNguoiChoi();
     }
 
@@ -114,7 +119,7 @@ public class CuaTuDong : MonoBehaviour
         CapNhatVaCham(canMo);
         CapNhatVaChamCuaThuHai(canMo);
         if (dieuKhienNguoiChoi != null)
-            dieuKhienNguoiChoi.SetDoorPassThrough(canMo && NguoiChoiTrongLoDi());
+            dieuKhienNguoiChoi.SetDoorPassThrough(canMo && NguoiChoiTrongLoDi(), this);
         if (moBangTruot)
         {
             float khoangMo = khoangTruot;
@@ -185,18 +190,35 @@ public class CuaTuDong : MonoBehaviour
         return TinhTamCua(colliders, viTriMacDinh);
     }
 
+    private const float SauVungQuaCua = 1.2f; // mặt tiền dày ~0,7 m + bán kính người chơi: xa hơn mức này thì va chạm bình thường
+
+    private Vector3 TrucNgangCua()
+    {
+        Vector3 ngang = trucTruotCua; ngang.y = 0f;
+        if (ngang.sqrMagnitude < .01f) ngang = Vector3.right;
+        return ngang.normalized;
+    }
+
+    /// <summary>Chỉ tắt va chạm khi người chơi đứng đúng trước khe cửa và sát mặt tường;
+    /// đứng lệch sang cạnh cửa thì vẫn va chạm tường bình thường (không bị kéo ngang vào khe).</summary>
     private bool NguoiChoiTrongLoDi()
     {
         if (nguoiChoi == null) return false;
         Vector3 lech = nguoiChoi.position - tamVungCua;
-        lech.y = 0f;
-        Vector3 trucNgang = trucTruotCua;
-        trucNgang.y = 0f;
-        if (trucNgang.sqrMagnitude < .01f) trucNgang = Vector3.right;
-        trucNgang.Normalize();
-        Vector3 trucSau = Vector3.Cross(Vector3.up, trucNgang);
-        return Mathf.Abs(Vector3.Dot(lech, trucNgang)) <= Mathf.Max(nuaChieuRongLoDi, 2f) &&
-            Mathf.Abs(Vector3.Dot(lech, trucSau)) <= 2.7f;
+        Vector3 ngang = TrucNgangCua();
+        if (Mathf.Abs(Vector3.Dot(lech, Vector3.Cross(Vector3.up, ngang))) > SauVungQuaCua) return false;
+        if (dieuKhienNguoiChoi != null && dieuKhienNguoiChoi.DangDiQuaCua) return true; // đang qua thì giữ tới khi ra khỏi vùng sâu
+        float banKinh = vaChamNguoiChoi != null ? vaChamNguoiChoi.radius : .5f;
+        return Mathf.Abs(Vector3.Dot(lech, ngang)) <= Mathf.Max(.05f, nuaKheCua - banKinh) + .1f;
+    }
+
+    /// <summary>Khi đang tắt va chạm để qua cửa: giữ người chơi trong khe cửa thật để không lọt vào tường.</summary>
+    public Vector3 GioiHanTrongKheCua(Vector3 viTri, float banKinh)
+    {
+        Vector3 ngang = TrucNgangCua();
+        float x = Vector3.Dot(viTri - tamVungCua, ngang);
+        float gioiHan = Mathf.Max(.05f, nuaKheCua - banKinh);
+        return viTri + ngang * (Mathf.Clamp(x, -gioiHan, gioiHan) - x);
     }
 
     private static Transform TimCon(Transform goc, string ten)
@@ -247,6 +269,7 @@ public class CuaTuDong : MonoBehaviour
         if (dieuKhienNguoiChoi != null)
         {
             nguoiChoi = dieuKhienNguoiChoi.transform;
+            vaChamNguoiChoi = dieuKhienNguoiChoi.GetComponent<CharacterController>();
             return;
         }
         Camera cameraChinh = Camera.main;
