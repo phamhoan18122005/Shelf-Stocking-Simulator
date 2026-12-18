@@ -435,6 +435,7 @@ public class QuanLyNgayMot : MonoBehaviour
         CapNhatMatTroi();
         DayOneNpcBootstrap.Instance?.StartDayOneCustomers();
         AmThanhGame.Phat(LoaiAmThanh.Chuong);
+        LuuGame(); // mốc lưu lúc mở cửa: thoát giữa ngày sẽ quay về đây, không bán lại được nửa ngày đã bán
         thongBao = "Cửa hàng đã mở. Khách sẽ chọn mặt hàng trên kệ; theo dõi hàng và mục tiêu.";
     }
 
@@ -847,13 +848,26 @@ public class QuanLyNgayMot : MonoBehaviour
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
 
-    private void LuuGame()
+    /// <summary>Menu tạm dừng gọi trước khi về menu chính hoặc thoát game.</summary>
+    public void LuuKhiThoat()
+    {
+        if (GameManager.Instance != null && GameManager.Instance.TrangThai == TrangThaiGame.GameOver)
+        {
+            SaveSystem.Xoa(); // đã thua thì không cho tải lại để né thua
+            return;
+        }
+        if (trangThai == TrangThaiNgay.ChuanBi) LuuGame();
+        else if (trangThai == TrangThaiNgay.TongKet) LuuGame(ngayHienTai + 1); // tiền đã chốt sổ, lưu như sáng hôm sau
+        // Đang mở cửa: giữ bản lưu lúc mở cửa (MoCuaHang)
+    }
+
+    private void LuuGame(int ngayLuu = 0)
     {
         EconomyManager eco = EconomyManager.Instance;
         if (eco == null) return;
         var du = new SaveData
         {
-            dayNumber = ngayHienTai,
+            dayNumber = ngayLuu > 0 ? ngayLuu : ngayHienTai,
             currentMoney = eco.SoDu,
             totalLifetimeRevenue = eco.TotalLifetimeRevenue,
             storeLevel = eco.StoreLevel,

@@ -242,8 +242,9 @@ public class MenuGame : MonoBehaviour
             if (NutMenu(Dong_(), "HƯỚNG DẪN & LUẬT CHƠI", kieuNutXanh, false)) MoHuongDan();
             if (NutMenu(Dong_(), "PHÍM ĐIỀU KHIỂN", kieuNutXanh, false)) manHinh = ManHinh.PhimDieuKhien;
             if (NutMenu(Dong_(), "VỀ MENU CHÍNH", kieuNutXanh, false))
-                HoiXacNhan(CanhBaoMatTienTrinh(), () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
-            if (NutMenu(Dong_(), "THOÁT GAME", kieuNutDo, false)) HoiXacNhan(CanhBaoMatTienTrinh(), Thoat);
+                HoiXacNhan(CanhBaoLuu(), () => { QuanLyNgayMot.Instance?.LuuKhiThoat(); SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); });
+            if (NutMenu(Dong_(), "THOÁT GAME", kieuNutDo, false))
+                HoiXacNhan(CanhBaoLuu(), () => { QuanLyNgayMot.Instance?.LuuKhiThoat(); Thoat(); });
             GUI.color = Color.white;
             return;
         }
@@ -617,10 +618,23 @@ public class MenuGame : MonoBehaviour
         Dong();
     }
 
-    private static string CanhBaoMatTienTrinh()
+    // Nói rõ phần nào được lưu, khớp với QuanLyNgayMot.LuuKhiThoat
+    private static string CanhBaoLuu()
     {
-        int ngay = QuanLyNgayMot.Instance != null ? QuanLyNgayMot.Instance.NgayHienTai : 1;
-        return "Game chỉ tự lưu khi bắt đầu ngày mới. Tiến trình của Ngày " + ngay + " sẽ bị mất. Tiếp tục?";
+        QuanLyNgayMot ql = QuanLyNgayMot.Instance;
+        if (ql == null) return "Tiếp tục?";
+        if (GameManager.Instance != null && GameManager.Instance.TrangThai == TrangThaiGame.GameOver)
+            return "Bạn đã thua, bản lưu sẽ bị xóa. Tiếp tục?";
+        int ngay = ql.NgayHienTai;
+        switch (ql.TrangThaiHienTai)
+        {
+            case QuanLyNgayMot.TrangThaiNgay.ChuanBi:
+                return "Game sẽ lưu Ngày " + ngay + " (tiền, kệ, hàng trên kệ, thùng hàng). Tiếp tục?";
+            case QuanLyNgayMot.TrangThaiNgay.TongKet:
+                return "Ngày " + ngay + " đã chốt sổ. Game sẽ lưu và lần sau chơi tiếp từ Ngày " + (ngay + 1) + ". Tiếp tục?";
+            default:
+                return "Cửa hàng đang mở. Lần sau sẽ chơi lại Ngày " + ngay + " từ lúc mở cửa, phần bán hàng từ lúc đó sẽ mất. Tiếp tục?";
+        }
     }
 
     private static void Thoat()
