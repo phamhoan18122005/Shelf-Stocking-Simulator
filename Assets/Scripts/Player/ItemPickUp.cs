@@ -23,6 +23,7 @@ public class ItemPickUp : MonoBehaviour
     public bool DangCamVat => vatDangCam != null;
     private Rigidbody rigidbodyVat;
     private CharacterController thanNguoiChoi;
+    private Vector3 tiLeGocVat; // Player có scale không đều: gắn/gỡ khỏi camera làm méo thùng dần, nên trả lại tỉ lệ gốc khi thả
     private HieuUngChon vienDangChon;
     private float thoiGianDatLienTiep;
     private const float KhoangCachDatLienTiep = 0.16f;
@@ -128,6 +129,7 @@ public class ItemPickUp : MonoBehaviour
         BatTatCollider(vat, false);
 
         // gan vat vao tay
+        tiLeGocVat = vatDangCam.transform.localScale;
         vatDangCam.transform.SetParent(viTriCam);
         vatDangCam.transform.localPosition = Vector3.zero;
         vatDangCam.transform.localRotation = Quaternion.identity;
@@ -139,6 +141,7 @@ public class ItemPickUp : MonoBehaviour
     private void ThaVat()
     {
         vatDangCam.transform.SetParent(null);
+        vatDangCam.transform.localScale = tiLeGocVat;
 
         Vector3 goc = vatDangCam.transform.eulerAngles;
         vatDangCam.transform.rotation = Quaternion.Euler(0f, goc.y, 0f);
