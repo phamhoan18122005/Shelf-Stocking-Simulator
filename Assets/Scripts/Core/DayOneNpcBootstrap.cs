@@ -360,12 +360,7 @@ public class DayOneNpcBootstrap : MonoBehaviour
             : shelfCenter + new Vector3(0f, 0f, -3.7f);
         doorPosition.y = 0f;
         // Ra ngoài = vuông góc mặt tường chứa cửa, quay về phía xa kệ hàng
-        Vector3 outsideDirection = door != null
-            ? Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(door.TrucTruot, Vector3.up)).normalized
-            : Vector3.back;
-        if (outsideDirection.sqrMagnitude < 0.001f) outsideDirection = Vector3.back;
-        if (Vector3.Dot(outsideDirection, doorPosition - new Vector3(shelfCenter.x, 0f, shelfCenter.z)) < 0f)
-            outsideDirection = -outsideDirection;
+        Vector3 outsideDirection = door != null ? door.HuongRaNgoai(shelfCenter) : Vector3.back;
         Vector3 alongSidewalk = Vector3.Cross(Vector3.up, outsideDirection);
         Vector3 sidewalk = doorPosition + outsideDirection * 2.5f; // giữa vỉa hè trước cửa
         if (door != null) ChanMatTienNgoaiCua(systems.transform, doorPosition, outsideDirection, door.NuaKheCua);

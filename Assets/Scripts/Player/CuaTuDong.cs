@@ -38,7 +38,16 @@ public class CuaTuDong : MonoBehaviour
     private float khoangTruot = 1.5f;
     private float nuaKheCua = 1f;
 
-    public Vector3 HuongRaNgoai
+    /// <summary>Hướng ra ngoài: vuông góc mặt tường chứa cửa, quay về phía xa một điểm trong nhà.</summary>
+    public Vector3 HuongRaNgoai(Vector3 diemTrongNha)
+    {
+        Vector3 ra = Vector3.Cross(Vector3.up, TrucNgangCua());
+        Vector3 vaoTrong = diemTrongNha - tamVungCua; vaoTrong.y = 0f;
+        return Vector3.Dot(ra, vaoTrong) > 0f ? -ra : ra;
+    }
+
+    /// <summary>Phía bên cạnh cửa (dọc mặt tường) dùng để xếp thùng giao hàng.</summary>
+    public Vector3 HuongBenCanhCua
     {
         get
         {

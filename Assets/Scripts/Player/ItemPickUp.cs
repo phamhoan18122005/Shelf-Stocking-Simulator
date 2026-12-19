@@ -22,6 +22,7 @@ public class ItemPickUp : MonoBehaviour
     private static readonly Vector3 ViTriThungMo = new Vector3(0.3f, -0.36f, 1.1f);
     public bool DangCamVat => vatDangCam != null;
     private Rigidbody rigidbodyVat;
+    private CharacterController thanNguoiChoi;
     private HieuUngChon vienDangChon;
     private float thoiGianDatLienTiep;
     private const float KhoangCachDatLienTiep = 0.16f;
@@ -32,6 +33,7 @@ public class ItemPickUp : MonoBehaviour
     {
         if (quanLyNhiemVu == null)
             quanLyNhiemVu = FindFirstObjectByType<QuanLyNhiemVu>();
+        thanNguoiChoi = GetComponentInParent<CharacterController>();
     }
 
     // Update is called once per frame
@@ -141,15 +143,35 @@ public class ItemPickUp : MonoBehaviour
         Vector3 goc = vatDangCam.transform.eulerAngles;
         vatDangCam.transform.rotation = Quaternion.Euler(0f, goc.y, 0f);
 
+        DatRaNgoaiThanNguoi(vatDangCam.transform);
         BatTatCollider(vatDangCam, true);
         ThungHang thungHang = vatDangCam.GetComponent<ThungHang>();
         if (thungHang != null) thungHang.TatVaChamHangTrongThung();
         if(rigidbodyVat != null)
         {
             rigidbodyVat.isKinematic = false;
+            rigidbodyVat.linearVelocity = Vector3.zero;
+            rigidbodyVat.angularVelocity = Vector3.zero;
         }
         QuenVat();
     }
+    // Nhìn xuống rồi thả: thùng lọt vào thân / dưới chân người chơi, bị giẫm ép xuống đất rồi bật văng. Đưa thùng ra trước mặt.
+    private void DatRaNgoaiThanNguoi(Transform vat)
+    {
+        if (thanNguoiChoi == null) return;
+        Vector3 tam = thanNguoiChoi.transform.position;
+        Vector3 truoc = Vector3.ProjectOnPlane(camNhin.forward, Vector3.up);
+        if (truoc.sqrMagnitude < .01f) truoc = thanNguoiChoi.transform.forward;
+        truoc.Normalize();
+        Vector3 p = vat.position;
+        float doc = Vector3.Dot(p - tam, truoc);
+        float can = thanNguoiChoi.radius + .35f; // bán kính thân + nửa đường chéo đáy thùng
+        if (doc < can) p += truoc * (can - doc);
+        float chan = tam.y + thanNguoiChoi.center.y - thanNguoiChoi.height * .5f;
+        p.y = Mathf.Max(p.y, chan + .25f);
+        vat.position = p;
+    }
+
     private void DatLenKe()
     {
         Ray tia = new Ray(camNhin.position, camNhin.forward);

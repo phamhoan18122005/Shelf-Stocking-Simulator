@@ -24,6 +24,13 @@ public class ThungHang : MonoBehaviour
     public string TenSanPham => tenSanPham;
     public bool NapMo => napMo;
 
+    private void Start()
+    {
+        // thả thùng đè lên thùng khác / mép tường: chỉ đẩy tách chậm, không bắn văng (mặc định Unity 10 m/s)
+        Rigidbody rb = GetComponent<Rigidbody>();
+        if (rb != null) rb.maxDepenetrationVelocity = 1f;
+    }
+
     public void CaiDat(string ma, string ten, int giaVon, int giaBan, int soLuong)
     {
         CaiDat(ma, ten, giaVon, giaBan, soLuong, null);

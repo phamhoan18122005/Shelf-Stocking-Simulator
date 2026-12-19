@@ -1134,8 +1134,10 @@ public class QuanLyNgayMot : MonoBehaviour
         Vector3 huongGiaoHang;
         if (cuaTuDong != null)
         {
-            huongGiaoHang = cuaTuDong.HuongRaNgoai;
-            gocGiao = cuaTuDong.ViTriCua + huongGiaoHang * 5f + Vector3.up * .2f;
+            huongGiaoHang = cuaTuDong.HuongRaNgoai(diemThuNgan != null ? diemThuNgan.position : ViTriMacDinhThuNgan());
+            // trên vỉa hè, cách mặt tường ~0,9 m và lệch sang cạnh cửa: không dính tường, không chắn lối đi
+            Vector3 benCanh = Vector3.ProjectOnPlane(cuaTuDong.HuongBenCanhCua, huongGiaoHang).normalized;
+            gocGiao = cuaTuDong.ViTriCua + huongGiaoHang * .9f + benCanh * 4f + Vector3.up * .2f;
         }
         else if (diemGiaoHang != null)
         {
